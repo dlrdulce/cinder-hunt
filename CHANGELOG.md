@@ -1,0 +1,53 @@
+# Cinder Hunt changelog
+
+Versions follow MAJOR.MINOR.PATCH: a new minor version adds features, a patch version fixes or polishes. The same notes appear in the game under the 📜 version button.
+
+## v0.7.0 · The Frost Update (2026-12-11)
+
+- New monster: Rimefang, an ice wyvern. Its Frost Bite freezes tiles so they cannot be swapped; match them or next to them to thaw.
+- New status: Chill. Your attack matches deal half damage for 2 turns. Match 🌿 to cure it.
+- Rimefang moves: Ice Fang, Frost Bite, Frost Breath, Wing Gust, and at G rank, Blizzard (freezes a whole row).
+- New weapon class: Hammer. The Bone Hammer is free to use. Vertical attack matches build stun; a full stun makes the monster lose its turn. Each stun makes the next one harder.
+- Elemental weakness: Cindertusk is weak to ice, Rimefang to fire. Matching weapons deal +30% damage.
+- New gear from Rimefang parts: Rime Hammer (❄️) and Rimefang Mail (immune to Chill).
+- Monster select buttons. Your monster, rank and gear are remembered between visits.
+- Patch notes screen (this one).
+- Under the hood: the game is split into data and code files, so new monsters and weapons are much faster to add.
+
+## v0.6.0 · The Forge (2026-12-11)
+
+- Forge screen: craft gear from monster parts and materials.
+- Tusk Cleaver (parts take +60% damage), Cindertusk Mail (+10 HP, burn halved), Magma Blade (5 damage per tile).
+- Locked gear shows 🔒 until crafted. Crafted gear is saved.
+- Prototype-only button to add test materials.
+
+## v0.5.1 · Breakable parts you can see (2026-12-11)
+
+- Broken parts now show on the monster: snapped horn and tusk, shattered back spikes, severed tail tip, with pieces on the ground.
+- "BREAK!" burst when a part breaks.
+- Fix: health bars were drawn as huge empty boxes.
+
+## v0.5.0 · Arena graphics (2026-12-11)
+
+- Arena scene with the hunter and Cindertusk.
+- Attack, hit and fire breath animations. Burn flames and poison bubbles show on screen.
+
+## v0.4.0 · Part breaking and drops (2026-12-11)
+
+- Board zones: left = Head, middle = Body, right = Tail. Attack matches damage the part they land on.
+- Breaking a part adds drop rolls and guarantees an uncommon (★) drop.
+- Drop tables per part, better odds at higher ranks. Materials are kept in a bag between hunts.
+
+## v0.3.0 · Status effects (2026-12-11)
+
+- Venom Sword: every 3 attack matches poisons the monster.
+- Fire Breath: burns you for 3 turns. Match 🌿 to cure.
+
+## v0.2.0 · Match-3 rebuild (2026-12-11)
+
+- Game switched from Connect 4 to turn-based match-3.
+- Tiles: ⚔️ attack, 🛡️ shield, 🌿 heal, ◆ ▲ materials. Telegraphed monster moves. Low, High and G rank.
+
+## v0.1.0 · First prototype (2026-12-11)
+
+- Connect 4 monster fight (retired in 0.2.0).
