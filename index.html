@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinder Hunt (prototype)</title>
+<meta name="claude:search" content="A playable turn-based match-3 puzzle game prototype. Swap tiles to match three or more: strike tiles damage a fire monster, guard tiles shield you, herbs heal, and scales and claws are harvested as materials. The monster telegraphs its next attack. Switch between Low, High and G rank for harder patterns. Similar to Puzzle Quest crossed with Monster Hunter.">
+<style>
+:root{--bg:#14110f;--panel:#201a16;--line:#3a2f27;--ink:#f3e9dc;--mute:#a8998a;--mon:#ff5a3c;--you:#4aa3ff;--gold:#ffc65c}
+@media (prefers-color-scheme:light){:root{--bg:#f6efe6;--panel:#fffaf3;--line:#dccfbf;--ink:#2a211a;--mute:#74665a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;justify-content:center;padding:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+<style>
+#app{width:100%;max-width:460px}
+h1{font-size:22px;margin:0 0 2px}
+.tag{font-size:12px;color:var(--mute);margin:0 0 10px}
+.ranks{display:flex;gap:6px;margin-bottom:10px}
+.ranks button{flex:1;padding:8px 0;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-weight:600}
+.ranks button.on{background:var(--gold);color:#241a0c;border-color:var(--gold)}
+</style>
+<h1>Cinder Hunt</h1>
+<p class="tag">Throwaway prototype: turn-based match-3, one monster, one sword.</p>
+<div class="ranks" id="ranks">
+  <button data-r="low" class="on">Low Rank</button>
+  <button data-r="high">High Rank</button>
+  <button data-r="g">G Rank</button>
+</div>
+<style>
+.gear{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.gear button{padding:7px 4px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-weight:600;font-size:13px}
+.gear button.on{background:var(--gold);color:#241a0c;border-color:var(--gold)}
+.gear button:disabled{opacity:.45;cursor:default}
+.glabel{font-size:12px;color:var(--mute);margin:2px 0 4px}
+</style>
+<div class="glabel">Weapon</div>
+<div class="gear" id="weapons"></div>
+<div class="glabel">Armor</div>
+<div class="gear" id="armors"></div>
+<p class="tag" id="wdesc"></p>
+
+<style>
+.bars{display:grid;gap:8px;margin-bottom:10px}
+.bar{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.bar .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.track{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.fill{height:100%;transition:width .3s}
+#mfill{background:var(--mon)}#pfill{background:#46a35a}
+#sfill{background:var(--you);margin-top:-10px;opacity:.9;height:4px}
+</style>
+<section class="bars">
+  <div class="bar"><div class="t"><b>Cindertusk</b><span id="mtxt"></span></div><div class="track"><div class="fill" id="mfill"></div></div></div>
+  <div class="bar"><div class="t"><b>You</b><span id="ptxt"></span></div><div class="track"><div class="fill" id="pfill"></div></div></div>
+</section>
+
+<style>
+.arena{width:100%;display:block;background:linear-gradient(#2a1d17,#3b2418 70%,#4a2c1b);border-radius:12px;margin-bottom:10px}
+.arena g{transform-box:fill-box;transform-origin:center}
+.crack{display:none}
+.brk .crack{display:inline}
+.brk .whole{display:none}
+.burst text{font:900 18px system-ui,sans-serif;fill:#ffd34d;stroke:#3a1d14;stroke-width:4px;paint-order:stroke}
+.burst.show{animation:pop .9s ease}
+@keyframes pop{0%{transform:scale(.3)}30%{transform:scale(1.25)}60%{transform:scale(1)}}
+.brk .skin{fill:#7a2c1e}
+.fx{opacity:0;transition:opacity .2s}
+.fx.show{opacity:1}
+.lunge{animation:lunge .45s ease}
+.lunge2{animation:lunge2 .45s ease}
+.hit{animation:hit .4s ease}
+.dead{opacity:.35;transform:translateY(8px) rotate(4deg)}
+.down{opacity:.35;transform:rotate(-80deg) translateY(20px)}
+@keyframes lunge{40%{transform:translateX(40px)}}
+@keyframes lunge2{40%{transform:translateX(-50px)}}
+@keyframes hit{20%{transform:translateX(6px)}40%{transform:translateX(-6px)}60%{transform:translateX(4px)}}
+.tele{background:var(--panel);border:1px solid var(--mon);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:14px;min-height:60px}
+.tele b{color:var(--mon)}
+</style>
+<svg class="arena" viewBox="0 0 460 170" aria-label="The hunter facing Cindertusk">
+  <rect x="0" y="148" width="460" height="22" fill="#2a1a12"/>
+  <ellipse cx="60" cy="152" rx="28" ry="5" fill="#000" opacity=".35"/>
+  <ellipse cx="300" cy="153" rx="140" ry="7" fill="#000" opacity=".35"/>
+  <g transform="translate(60,0)"><g id="hunterAnim">
+    <rect x="-10" y="118" width="8" height="32" rx="3" fill="#3b2f2a"/>
+    <rect x="2" y="118" width="8" height="32" rx="3" fill="#3b2f2a"/>
+    <path id="htorso" d="M-17 122 L-12 82 L12 82 L17 122 Z" fill="#2f6fb5"/>
+    <path id="hpauld" d="M-18 82 Q-12 74 -4 80 L-4 88 L-18 90 Z M18 82 Q12 74 4 80 L4 88 L18 90 Z" fill="#3a1d14" style="display:none"/>
+    <rect x="-15" y="100" width="30" height="5" fill="#8a5a2b"/>
+    <path d="M-12 84 L-24 108 L-18 110 L-8 90 Z" fill="#2a5d99"/>
+    <circle cx="0" cy="70" r="12" fill="#e8b98f"/>
+    <path d="M-14 70 Q-14 50 0 50 Q14 50 14 70 L10 66 Q0 58 -10 66 Z" fill="#9aa4ad"/>
+    <circle cx="5" cy="71" r="1.8" fill="#222"/>
+    <path id="hblade" d="M16 96 L22 91 L62 58 L66 62 L26 99 Z" fill="#d6dee6"/>
+    <rect x="10" y="94" width="14" height="5" rx="2" fill="#6b4422" transform="rotate(-40 17 96)"/>
+    <g id="flames" class="fx">
+      <path d="M-14 120 Q-18 104 -10 96 Q-8 108 -4 100 Q0 112 2 98 Q8 110 6 120 Z" fill="#ff7a2a"/>
+      <path d="M2 118 Q0 106 8 98 Q10 108 14 102 Q18 112 14 120 Z" fill="#ffc65c"/>
+    </g>
+  </g></g>
+  <g id="monAnim">
+    <g id="mtail">
+      <path class="skin whole" d="M350 100 Q400 98 425 72 Q440 56 446 64 Q440 96 408 116 Q380 128 348 124 Z" fill="#c2412a"/>
+      <path class="skin crack" d="M350 100 Q385 99 402 88 L409 95 L403 101 L411 107 Q392 120 348 124 Z" fill="#c2412a"/>
+      <path class="crack" d="M402 88 L409 95 L403 101 L411 107" stroke="#f0a35a" stroke-width="4" fill="none"/>
+      <path d="M392 102 l6 -14 l6 12" fill="#3a1d14" stroke="#3a1d14" stroke-width="3"/>
+      <path class="whole" d="M414 86 l8 -12 l4 14" fill="#3a1d14" stroke="#3a1d14" stroke-width="3"/>
+      <path class="crack" d="M418 150 Q426 132 444 128 Q454 134 442 142 Q432 150 418 150 Z" fill="#7a2c1e"/>
+      <path class="crack" d="M418 150 Q421 142 426 136" stroke="#f0a35a" stroke-width="3" fill="none"/>
+      <path class="crack" d="M400 98 l6 8 l-4 6 l8 6" stroke="#ffc65c" stroke-width="2.5" fill="none"/>
+    </g>
+    <g id="mbody">
+      <rect x="236" y="120" width="16" height="30" rx="5" fill="#8e2f20"/>
+      <rect x="320" y="120" width="16" height="30" rx="5" fill="#8e2f20"/>
+      <ellipse class="skin" cx="288" cy="104" rx="78" ry="38" fill="#d0492f"/>
+      <path class="whole" d="M236 74 l10 -18 l8 16 l10 -20 l8 18 l10 -20 l8 20 l10 -18 l8 18 l10 -14 l6 16" fill="#3a1d14"/>
+      <path class="crack" d="M236 74 l6 -7 l4 3 l3 -5 l5 6 l10 -20 l8 18 l5 -6 l4 4 l4 -5 l5 7 l4 -6 l6 4 l3 -5 l5 6 l10 -14 l6 16" fill="#3a1d14"/>
+      <path class="crack" d="M262 148 l6 -12 l5 12 Z M300 149 l5 -10 l6 10 Z M336 148 l4 -9 l5 9 Z" fill="#3a1d14"/>
+      <ellipse cx="290" cy="118" rx="52" ry="16" fill="#f0a35a" opacity=".55"/>
+      <path class="crack" d="M270 88 l10 10 l-6 8 l12 10 l-4 8" stroke="#ffc65c" stroke-width="2.5" fill="none"/>
+    </g>
+    <g id="mhead">
+      <path class="skin" d="M226 86 Q214 62 186 64 Q160 66 150 86 Q142 100 156 112 Q176 124 206 118 Q232 112 230 96 Z" fill="#d85636"/>
+      <path class="whole" d="M190 64 Q200 40 220 38 Q206 50 204 66 Z" fill="#3a1d14"/>
+      <path class="crack" d="M190 64 L194 54 L198 58 L201 51 L204 66 Z" fill="#3a1d14"/>
+      <path class="whole" d="M158 106 Q144 112 138 128 Q152 120 166 114 Z" fill="#f4ead8"/>
+      <path class="crack" d="M158 106 Q151 109 148 114 L152 112 L154 116 L166 114 Z" fill="#f4ead8"/>
+      <path class="crack" d="M150 149 Q158 132 176 130 Q164 138 162 149 Z" fill="#3a1d14"/>
+      <path class="crack" d="M124 150 Q128 141 138 139 L136 150 Z" fill="#f4ead8"/>
+      <path d="M176 116 Q170 126 172 138 Q180 128 186 118 Z" fill="#f4ead8"/>
+      <path d="M150 98 Q166 104 190 102" stroke="#3a1d14" stroke-width="3" fill="none"/>
+      <circle cx="178" cy="80" r="6" fill="#ffd34d"/><circle cx="176" cy="80" r="2.5" fill="#1a0d08"/>
+      <path class="crack" d="M196 70 l-6 10 l8 6 l-6 10" stroke="#ffc65c" stroke-width="2.5" fill="none"/>
+    </g>
+    <g id="bubbles" class="fx">
+      <circle cx="260" cy="60" r="5" fill="#7ad65a"/><circle cx="280" cy="48" r="3.5" fill="#7ad65a"/><circle cx="300" cy="58" r="4.5" fill="#7ad65a"/><circle cx="322" cy="44" r="3" fill="#7ad65a"/>
+    </g>
+  </g>
+  <g id="burst0" class="fx burst"><path d="M185 30 l6 14 l14 -6 l-8 12 l12 8 l-15 2 l2 15 l-11 -10 l-11 10 l2 -15 l-15 -2 l12 -8 l-8 -12 l14 6 Z" fill="#ff7a2a"/><text x="185" y="30" text-anchor="middle">BREAK!</text></g>
+  <g id="burst1" class="fx burst"><path d="M290 30 l6 14 l14 -6 l-8 12 l12 8 l-15 2 l2 15 l-11 -10 l-11 10 l2 -15 l-15 -2 l12 -8 l-8 -12 l14 6 Z" fill="#ff7a2a"/><text x="290" y="30" text-anchor="middle">BREAK!</text></g>
+  <g id="burst2" class="fx burst"><path d="M410 40 l6 14 l14 -6 l-8 12 l12 8 l-15 2 l2 15 l-11 -10 l-11 10 l2 -15 l-15 -2 l12 -8 l-8 -12 l14 6 Z" fill="#ff7a2a"/><text x="410" y="40" text-anchor="middle">BREAK!</text></g>
+  <g id="breath" class="fx">
+    <path d="M148 96 Q110 80 80 76 Q60 90 80 110 Q110 112 148 104 Z" fill="#ff7a2a" opacity=".85"/>
+    <path d="M148 98 Q118 90 96 90 Q86 98 96 104 Q118 106 148 102 Z" fill="#ffd34d"/>
+  </g>
+</svg>
+<div class="tele" id="tele"></div>
+
+<style>
+.parts{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:0 6px;margin-bottom:4px}
+.part{font-size:11px;color:var(--mute);text-align:center}
+.part .pt{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:2px}
+.part .pf{height:100%;background:var(--gold)}
+.part.brk{color:var(--mon);font-weight:700}
+.part.brk .pf{background:var(--mon)}
+.boardwrap{position:relative}
+.board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#2a2320;padding:6px;border-radius:12px}
+.tile{aspect-ratio:1;border:0;border-radius:10px;font-size:clamp(16px,6vw,26px);line-height:1;display:flex;align-items:center;justify-content:center;color:#fff;padding:0;transition:transform .12s,opacity .2s}
+.tile.sel{outline:3px solid #fff;transform:scale(1.08)}
+.tile.warn{box-shadow:inset 0 0 0 3px var(--mon)}
+.tile.clr{transform:scale(.4);opacity:.25}
+.over{position:absolute;inset:0;background:rgba(20,17,15,.9);border-radius:12px;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;gap:8px;color:#f3e9dc}
+.over.show{display:flex}
+.over h2{margin:0;font-size:24px}
+.over button{padding:10px 18px;border-radius:8px;border:0;background:var(--gold);color:#241a0c;font-weight:700}
+</style>
+<div class="parts" id="parts"></div>
+<div class="boardwrap">
+  <div class="board" id="board"></div>
+  <div class="over" id="over"></div>
+</div>
+
+<style>
+.stock{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stock button{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:13px}
+.log{font-size:13px;color:var(--mute);min-height:70px}
+.log div{margin-bottom:2px}
+.how{font-size:12px;color:var(--mute);margin-top:10px}
+</style>
+<style>
+.forge{background:var(--panel);border:1px solid var(--gold);border-radius:8px;padding:10px;margin-bottom:10px;display:none}
+.forge.open{display:block}
+.forge h3{margin:0 0 6px;font-size:16px}
+.rec{border-top:1px solid var(--line);padding:8px 0}
+.rec .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rec .top button{padding:6px 12px;border-radius:8px;border:0;background:var(--gold);color:#241a0c;font-weight:700}
+.rec .top button:disabled{opacity:.4;cursor:default}
+.rec .eff{font-size:12px;color:var(--mute);margin:2px 0}
+.need{font-size:12px}
+.need .ok{color:#46a35a}.need .no{color:var(--mon)}
+.dbg{margin-top:6px;font-size:11px;padding:4px 8px;border-radius:6px;border:1px dashed var(--line);background:transparent;color:var(--mute)}
+</style>
+<div class="stock"><span id="stock"></span><span><button id="forgeBtn">⚒️ Forge</button> <button id="again">New hunt</button></span></div>
+<section class="forge" id="forge"></section>
+<div class="log" id="log"></div>
+<p class="how">Tap a tile, then tap a neighbor to swap. Match 3+ in a row or column. Burning hurts you each turn for 3 turns unless a 🌿 match cures it. ⚔️ damages the monster (match 4+ for a Power Slash bonus), 🛡️ builds shield, 🌿 heals, ◆ and ▲ are common materials you keep only if you win. The board has three zones: left 2 columns hit the Head, middle 3 the Body, right 2 the Tail. Damage lands on the part where your ⚔️ match is. More damage to a part means more drop rolls, and breaking a part adds bonus rolls. Every swap is one turn. Ash tiles can't be matched, but clear when you match next to them. Red outlines show what the monster will burn.</p>
+</main>
+
+<script>
+const R=7,C=7,ASH=5,EMPTY=-1;
+const TILES=[{g:'⚔️',c:'#d9482f'},{g:'🛡️',c:'#3a82d6'},{g:'🌿',c:'#3f9a52'},{g:'◆',c:'#d9a028'},{g:'▲',c:'#8f55c9'},{g:'',c:'#5b524b'}];
+const RANKS={
+  low:{hp:60,dmg:5,burnD:2,cycle:['strike','breath','burn1'],w:[70,25,5]},
+  high:{hp:90,dmg:7,burnD:3,cycle:['strike','breath','sweep','burn1'],w:[55,32,13]},
+  g:{hp:110,dmg:8,burnD:4,cycle:['strike','breath','burn2','sweep','rage'],w:[40,38,22]}
+};
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=n=>Math.floor(Math.random()*n);
+let board,php,shield,mhp,rank='low',planIdx,plan,busy,sel,over,flash,run,stock={scale:0,claw:0,gem:0,parts:{}};
+let burn=0,poison=0,charge=0,weapon='plain',pdmg=[0,0,0],pbroken=[false,false,false];
+const PARTS=[
+  {n:'Head',span:2,f:.22,items:['Cindertusk Fang','Ember Horn','Ember Gem']},
+  {n:'Body',span:3,f:.4,items:['Cindertusk Hide','Hardshell Plate','Cinder Core']},
+  {n:'Tail',span:2,f:.22,items:['Tail Scale','Tail Spike','Magma Tip']}
+];
+const WEAP={
+  plain:{n:"Hunter's Sword",per:4,slash:6,part:1,col:'#d6dee6',desc:"Hunter's Sword: 4+ attack match = Power Slash (+6)."},
+  venom:{n:'Venom Sword',per:4,slash:0,part:1,col:'#7ad65a',desc:'Venom Sword: every 3 attack matches poisons the monster (3/turn, 3 turns).'},
+  cleaver:{n:'Tusk Cleaver',per:4,slash:6,part:1.6,col:'#f4ead8',craft:true,desc:'Tusk Cleaver: parts take +60% damage, so they break much sooner. Power Slash (+6).'},
+  magma:{n:'Magma Blade',per:5,slash:8,part:1,col:'#ff7a2a',craft:true,desc:'Magma Blade: 5 damage per attack tile (not 4). Power Slash (+8).'}
+};
+const ARMOR={none:{n:'No armor',desc:''},mail:{n:'Cindertusk Mail',craft:true,desc:'Cindertusk Mail: +10 max HP, burn damage halved.'}};
+const RECIPES=[
+  {k:'cleaver',type:'Weapon',need:{'Ember Horn':1,'Cindertusk Fang':3,ore:4}},
+  {k:'mail',type:'Armor',need:{'Hardshell Plate':2,'Cindertusk Hide':3,'Tail Scale':2,shard:4}},
+  {k:'magma',type:'Weapon',need:{'Ember Gem':1,'Magma Tip':1,'Tail Spike':2,ore:6}}
+];
+let armor='none';
+const maxHp=()=>armor==='mail'?60:50;
+function owned(k){return !(WEAP[k]||ARMOR[k]).craft||(stock.crafted||[]).includes(k);}
+function have(m){return m==='ore'?stock.scale:m==='shard'?stock.claw:(stock.parts[m]||0);}
+const mname=m=>m==='ore'?'◆ Ember Ore':m==='shard'?'▲ Bone Shard':m;
+function canCraft(r){return Object.entries(r.need).every(([m,q])=>have(m)>=q);}
+function craft(k){
+  const r=RECIPES.find(x=>x.k===k);if(!r||owned(k)||!canCraft(r)||busy)return;
+  Object.entries(r.need).forEach(([m,q])=>{if(m==='ore')stock.scale-=q;else if(m==='shard')stock.claw-=q;else stock.parts[m]-=q;});
+  stock.crafted=(stock.crafted||[]).concat(k);saveStock();
+  if(WEAP[k])weapon=k;else armor=k;
+  log('Forged '+(WEAP[k]||ARMOR[k]).n+'! It is now equipped.');newHunt();renderForge();
+}
+function giveTest(){
+  stock.scale+=20;stock.claw+=20;PARTS.forEach(P=>P.items.forEach(it=>stock.parts[it]=(stock.parts[it]||0)+3));saveStock();render();renderForge();
+}
+function renderForge(){
+  const f=$('forge');if(!f.classList.contains('open'))return;
+  f.innerHTML='<h3>⚒️ Forge</h3>'+RECIPES.map(r=>{
+    const it=WEAP[r.k]||ARMOR[r.k],own=owned(r.k);
+    return '<div class="rec"><div class="top"><b>'+it.n+' <span style="font-weight:400;color:var(--mute);font-size:12px">'+r.type+'</span></b><button data-k="'+r.k+'"'+(own||!canCraft(r)?' disabled':'')+'>'+(own?'Owned':'Craft')+'</button></div><div class="eff">'+it.desc+'</div><div class="need">'+Object.entries(r.need).map(([m,q])=>'<span class="'+(have(m)>=q?'ok':'no')+'">'+mname(m)+' '+have(m)+'/'+q+'</span>').join(' · ')+'</div></div>';
+  }).join('')+'<button class="dbg" id="dbg">Prototype only: add test materials</button>';
+}
+function renderGear(){
+  $('weapons').innerHTML=Object.entries(WEAP).map(([k,w])=>'<button data-w="'+k+'"'+(k===weapon?' class="on"':'')+(owned(k)?'':' disabled')+'>'+(owned(k)?'':'🔒 ')+w.n+'</button>').join('');
+  $('armors').innerHTML=Object.entries(ARMOR).map(([k,a])=>'<button data-a="'+k+'"'+(k===armor?' class="on"':'')+(owned(k)?'':' disabled')+'>'+(owned(k)?'':'🔒 ')+a.n+'</button>').join('');
+}
+const partOf=c=>c<=1?0:c<=4?1:2;
+const pmax=i=>Math.round(RANKS[rank].hp*PARTS[i].f);
+try{const s=JSON.parse(localStorage.getItem('cinder-stock'));if(s)stock=Object.assign(stock,s);}catch(e){}
+function saveStock(){try{localStorage.setItem('cinder-stock',JSON.stringify(stock));}catch(e){}}
+
+function randTile(){return rnd(5);}
+function makeBoard(){
+  do{board=Array.from({length:R},()=>Array.from({length:C},randTile));}
+  while(findMatches().length||!hasMove());
+}
+function newHunt(){
+  makeBoard();php=maxHp();shield=0;mhp=RANKS[rank].hp;planIdx=0;busy=false;sel=null;over=false;flash=null;run={scale:0,claw:0};burn=0;poison=0;charge=0;pdmg=[0,0,0];pbroken=[false,false,false];if(!stock.parts)stock.parts={};
+  $('over').className='over';$('log').innerHTML='';
+  log(({low:'Low',high:'High',g:'G'})[rank]+' Rank Cindertusk appears.');
+  planNext();render();
+}
+function anim(id,cls,ms=450){const e=$(id);if(!e)return;e.classList.remove(cls);if(e.getBoundingClientRect)e.getBoundingClientRect();e.classList.add(cls);setTimeout(()=>e.classList.remove(cls),ms);}
+function flash2(id,ms=600){const e=$(id);if(!e)return;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),ms);}
+function log(t){const d=document.createElement('div');d.textContent=t;const l=$('log');l.prepend(d);while(l.children.length>5)l.lastChild.remove();}
+
+function findMatches(){
+  const runs=[];
+  for(let r=0;r<R;r++){let c=0;while(c<C){const t=board[r][c];if(t<0||t>=ASH){c++;continue;}let e=c;while(e+1<C&&board[r][e+1]===t)e++;if(e-c+1>=3){const cells=[];for(let i=c;i<=e;i++)cells.push([r,i]);runs.push({t,cells});}c=e+1;}}
+  for(let c=0;c<C;c++){let r=0;while(r<R){const t=board[r][c];if(t<0||t>=ASH){r++;continue;}let e=r;while(e+1<R&&board[e+1][c]===t)e++;if(e-r+1>=3){const cells=[];for(let i=r;i<=e;i++)cells.push([i,c]);runs.push({t,cells});}r=e+1;}}
+  return runs;
+}
+function swap(a,b,c,d){const t=board[a][b];board[a][b]=board[c][d];board[c][d]=t;}
+function hasMove(){
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    if(c+1<C){swap(r,c,r,c+1);const m=findMatches().length;swap(r,c,r,c+1);if(m)return true;}
+    if(r+1<R){swap(r,c,r+1,c);const m=findMatches().length;swap(r,c,r+1,c);if(m)return true;}
+  }
+  return false;
+}
+function reshuffle(){
+  let tries=0;
+  do{for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(board[r][c]!==ASH)board[r][c]=randTile();tries++;}
+  while((findMatches().length||!hasMove())&&tries<200);
+  log('No moves left. The board reshuffles.');
+}
+function gravity(){
+  for(let c=0;c<C;c++){
+    const col=[];for(let r=R-1;r>=0;r--)if(board[r][c]!==EMPTY)col.push(board[r][c]);
+    for(let r=R-1,i=0;r>=0;r--,i++)board[r][c]=i<col.length?col[i]:randTile();
+  }
+}
+async function resolveAll(st){
+  let chain=0;st.atk=st.atk||0;st.cured=st.cured||0;st.pois=st.pois||0;st.breaks=st.breaks||[];
+  for(;;){
+    const runs=findMatches();if(!runs.length)break;chain++;
+    const mult=1+0.25*(chain-1),clear=new Set();
+    for(const rn of runs){
+      const n=rn.cells.length;rn.cells.forEach(([r,c])=>clear.add(r+','+c));
+      if(rn.t===0){const W=WEAP[weapon];let d=n*W.per;if(W.slash&&n>=4){d+=W.slash;st.slash++;}if(weapon==='venom')st.atk++;d=Math.round(d*mult);mhp-=d;st.dmg+=d;rn.cells.forEach(([r,c])=>{pdmg[partOf(c)]+=d*W.part/n;});}
+      if(rn.t===1){const s=n*3;shield=Math.min(20,shield+s);st.shield+=s;}
+      if(rn.t===2){const h=n*2;php=Math.min(maxHp(),php+h);st.heal+=h;if(burn>0){burn=0;st.cured=1;}}
+      if(rn.t===3){const m=n+(n>=4?1:0);run.scale+=m;st.scale+=m;}
+      if(rn.t===4){const m=n+(n>=4?1:0);run.claw+=m;st.claw+=m;}
+    }
+    for(let p=0;p<3;p++)if(!pbroken[p]&&pdmg[p]>=pmax(p)){pbroken[p]=true;st.breaks.push(PARTS[p].n);flash2('burst'+p,1100);anim(['mhead','mbody','mtail'][p],'hit');}
+    [...clear].forEach(k=>{const [r,c]=k.split(',').map(Number);[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr,dc])=>{const rr=r+dr,cc=c+dc;if(rr>=0&&rr<R&&cc>=0&&cc<C&&board[rr][cc]===ASH){clear.add(rr+','+cc);st.ash++;}});});
+    flash=clear;render();await sleep(260);
+    clear.forEach(k=>{const [r,c]=k.split(',').map(Number);board[r][c]=EMPTY;});
+    flash=null;gravity();render();await sleep(200);
+  }
+  if(weapon==='venom'&&st.atk){charge+=st.atk;while(charge>=3){charge-=3;poison=3;st.pois=1;}}
+  return chain;
+}
+function planNext(){
+  const type=RANKS[rank].cycle[planIdx%RANKS[rank].cycle.length];planIdx++;
+  const rows=[];const want=type==='burn1'?1:type==='burn2'?2:0;
+  while(rows.length<want){const r=rnd(R);if(!rows.includes(r))rows.push(r);}
+  plan={type,rows};
+}
+function hit(d,ignoreShield){
+  let take=d;
+  if(!ignoreShield){const a=Math.min(shield,d);shield-=a;take=d-a;}
+  php-=take;return take;
+}
+function teleText(){
+  const d=RANKS[rank].dmg,rows=plan.rows.map(r=>r+1).join(' and ');
+  const shielded=Math.max(0,d-shield);
+  if(plan.type==='strike')return '<b>Claw Strike</b>: hits for '+d+' (you would take '+shielded+' after your shield).';
+  if(plan.type==='burn1'||plan.type==='burn2')return '<b>Ember Breath</b>: burns row '+rows+' to ash. Ash cannot be matched. Match next to it to clear it.';
+  if(plan.type==='breath')return '<b>Fire Breath</b>: sets you ablaze for 3 turns, '+(armor==='mail'?Math.ceil(RANKS[rank].burnD/2):RANKS[rank].burnD)+' damage per turn. Match 🌿 to cure it.';
+  if(plan.type==='sweep')return '<b>Tail Sweep</b>: hits for '+d+' and ignores your shield, then breaks it.';
+  if(plan.type==='rage')return '<b>Rage</b>: hits for '+(d*2)+' (you would take '+Math.max(0,d*2-shield)+' after your shield).';
+}
+function render(){
+  const b=$('board');b.innerHTML='';
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const v=board[r][c],e=document.createElement('button');
+    e.className='tile'+(sel&&sel[0]===r&&sel[1]===c?' sel':'')+(!over&&plan.rows.includes(r)?' warn':'')+(flash&&flash.has(r+','+c)?' clr':'');
+    e.style.background=v>=0?TILES[v].c:'transparent';e.textContent=v>=0?TILES[v].g:'';
+    e.onclick=()=>tap(r,c);b.appendChild(e);
+  }
+  const mm=RANKS[rank].hp;
+  $('mfill').style.width=Math.max(0,mhp/mm*100)+'%';$('pfill').style.width=Math.max(0,php/maxHp()*100)+'%';
+  $('mtxt').textContent=Math.max(0,mhp)+' / '+mm+(poison?'   ☠️ poisoned '+poison:'');
+  $('ptxt').textContent=Math.max(0,php)+' / '+maxHp()+'   🛡️ '+shield+(burn?'   🔥 burning '+burn:'')+'   ◆ '+run.scale+'  ▲ '+run.claw;
+  $('wdesc').textContent=WEAP[weapon].desc+(weapon==='venom'?' Charge: '+'●'.repeat(charge)+'○'.repeat(3-charge):'')+(armor==='mail'?' | '+ARMOR.mail.desc:'');
+  renderGear();
+  $('tele').innerHTML=over?'The hunt is over.':'Next monster move:<br>'+teleText();
+  ['mhead','mbody','mtail'].forEach((id,i)=>$(id).classList.toggle('brk',pbroken[i]));
+  $('flames').classList.toggle('show',burn>0);$('bubbles').classList.toggle('show',poison>0);
+  $('hblade').setAttribute('fill',WEAP[weapon].col);$('htorso').setAttribute('fill',armor==='mail'?'#a8402a':'#2f6fb5');$('hpauld').style.display=armor==='mail'?'':'none';
+  $('monAnim').classList.toggle('dead',mhp<=0);$('hunterAnim').classList.toggle('down',php<=0);
+  const pl=Object.entries(stock.parts||{}).map(([k,v])=>k+' x'+v).join(', ');
+  $('stock').innerHTML='<b>Bag:</b> ◆ Ember Ore '+stock.scale+' &nbsp; ▲ Bone Shard '+stock.claw+(pl?'<br><span style="font-size:12px;color:var(--mute)">'+pl+'</span>':'');
+  $('parts').innerHTML=PARTS.map((P,i)=>{const m=pmax(i),pc=Math.min(100,pdmg[i]/m*100);return '<div class="part'+(pbroken[i]?' brk':'')+'" style="grid-column:span '+P.span+'">'+P.n+(pbroken[i]?' (broken)':'')+'<div class="pt"><div class="pf" style="width:'+pc+'%"></div></div></div>';}).join('');
+  document.querySelectorAll('#ranks button').forEach(x=>x.classList.toggle('on',x.dataset.r===rank));
+}
+async function tap(r,c){
+  if(busy||over)return;
+  if(!sel){sel=[r,c];render();return;}
+  const [sr,sc]=sel;
+  if(sr===r&&sc===c){sel=null;render();return;}
+  if(Math.abs(sr-r)+Math.abs(sc-c)!==1){sel=[r,c];render();return;}
+  sel=null;busy=true;
+  swap(sr,sc,r,c);render();await sleep(140);
+  if(!findMatches().length){swap(sr,sc,r,c);render();log('No match there. Try another swap.');busy=false;return;}
+  const st={dmg:0,shield:0,heal:0,scale:0,claw:0,slash:0,ash:0};
+  const chain=await resolveAll(st);
+  if(st.dmg){anim('hunterAnim','lunge');anim('monAnim','hit');}
+  const bits=[];
+  if(st.dmg)bits.push(st.dmg+' damage'+(st.slash?' (Power Slash!)':''));
+  if(st.shield)bits.push('+'+st.shield+' shield');if(st.heal)bits.push('+'+st.heal+' HP');
+  if(st.scale)bits.push('+'+st.scale+' scale');if(st.claw)bits.push('+'+st.claw+' claw');
+  if(st.ash)bits.push(st.ash+' ash cleared');
+  if(st.breaks.length)bits.push(st.breaks.join(' and ')+' broken!');
+  if(st.pois)bits.push('Cindertusk is poisoned!');if(st.cured)bits.push('burn cured');
+  log('You: '+bits.join(', ')+(chain>1?' ('+chain+'x cascade)':'')+'.');
+  if(mhp<=0)return win();
+  await monsterTurn();
+}
+async function monsterTurn(){
+  await sleep(450);
+  if(poison>0){mhp-=3;poison--;log('Poison eats at Cindertusk for 3.');render();if(mhp<=0)return win();await sleep(300);}
+  if(burn>0){const bd=armor==='mail'?Math.ceil(RANKS[rank].burnD/2):RANKS[rank].burnD;php-=bd;burn--;log('You burn for '+bd+(burn?'':' (the flames die out)')+'.');render();if(php<=0)return lose();await sleep(300);}
+  const d=RANKS[rank].dmg,t=plan.type;
+  if(t==='breath'||t==='burn1'||t==='burn2'){flash2('breath',700);anim('monAnim','hit');}
+  if(t==='strike'||t==='sweep'||t==='rage'){anim('monAnim','lunge2');anim('hunterAnim','hit');}
+  if(t==='breath'){burn=3;log('Fire Breath! You are burning. Match 🌿 to cure it.');}
+  if(t==='strike'){const x=hit(d);log('Cindertusk strikes: you take '+x+'.');}
+  if(t==='burn1'||t==='burn2'){plan.rows.forEach(r=>{for(let c=0;c<C;c++)board[r][c]=ASH;});log('Ember Breath! Row '+plan.rows.map(r=>r+1).join(' and ')+' turns to ash.');}
+  if(t==='sweep'){const x=hit(d,true);shield=0;log('Tail Sweep: you take '+x+' and your shield breaks.');}
+  if(t==='rage'){const x=hit(d*2);log('Rage! You take '+x+'.');}
+  render();
+  if(php<=0)return lose();
+  if(!findMatches().length&&!hasMove()){reshuffle();}
+  else if(findMatches().length){const st={dmg:0,shield:0,heal:0,scale:0,claw:0,slash:0,ash:0};await resolveAll(st);if(mhp<=0)return win();}
+  planNext();busy=false;render();
+}
+function win(){
+  over=true;busy=false;const w=RANKS[rank].w;
+  stock.scale+=run.scale;stock.claw+=run.claw;
+  const lines=PARTS.map((P,i)=>{
+    const ratio=pdmg[i]/pmax(i);
+    const rolls=1+(ratio>=.5?1:0)+(pbroken[i]?2:0);
+    const got=[];
+    for(let k=0;k<rolls;k++){const x=rnd(100);got.push(x<w[2]?2:x<w[2]+w[1]?1:0);}
+    if(pbroken[i]&&Math.max(...got)<1)got[0]=1;
+    const cnt={};
+    got.forEach(t=>{const nm=P.items[t];stock.parts[nm]=(stock.parts[nm]||0)+1;const lab=(t===2?'💎 ':t===1?'★ ':'')+nm;cnt[lab]=(cnt[lab]||0)+1;});
+    return '<div><b>'+P.n+'</b>'+(pbroken[i]?' (broken)':'')+', '+rolls+' roll'+(rolls>1?'s':'')+': '+Object.entries(cnt).map(([k,v])=>k+' x'+v).join(', ')+'</div>';
+  });
+  saveStock();render();renderForge();
+  const o=$('over');
+  o.innerHTML='<h2>Hunt complete!</h2>'+lines.join('')+'<div style="font-size:13px">Harvested: ◆ '+run.scale+' Ember Ore, ▲ '+run.claw+' Bone Shard</div><div style="font-size:12px;opacity:.8">More damage to a part means more rolls. Breaking a part adds 2 rolls and guarantees an uncommon (★) or better. Open ⚒️ Forge to craft gear.</div><button id="o1">Hunt again</button>';
+  o.className='over show';$('o1').onclick=newHunt;
+}
+function lose(){
+  over=true;busy=false;render();const o=$('over');
+  o.innerHTML='<h2>Hunt failed</h2><div>You were carted. The ore and shards you harvested this hunt are lost, and you get no part drops. Build shield before big hits, and match next to ash to clear it.</div><button id="o2">Retry</button>';
+  o.className='over show';$('o2').onclick=newHunt;
+}
+$('again').onclick=()=>{if(!busy)newHunt();};
+$('weapons').onclick=e=>{const w=e.target.dataset&&e.target.dataset.w;if(w&&!busy&&owned(w)){weapon=w;newHunt();}};
+$('armors').onclick=e=>{const a=e.target.dataset&&e.target.dataset.a;if(a&&!busy&&owned(a)){armor=a;newHunt();}};
+$('forgeBtn').onclick=()=>{$('forge').classList.toggle('open');renderForge();};
+$('forge').onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(k)craft(k);if(e.target.id==='dbg')giveTest();};
+$('ranks').onclick=e=>{const r=e.target.dataset&&e.target.dataset.r;if(r&&!busy){rank=r;newHunt();}};
+newHunt();
+</script>
+</body>
+</html>
