@@ -7,7 +7,7 @@ const RANK_NAME = { low: 'Low', high: 'High', g: 'G' };
 
 // ---------- State ----------
 let board, ice, php, shield, mhp, planIdx, plan, busy, sel, over, flash, run;
-let burn, chill, poison, charge, stun, stunMax, stunned, pdmg, pbroken;
+let burn, chill, poison, charge, stun, stunMax, stunned, stagger, pdmg, ptier;
 let mon = 'cinder', rank = 'low', weapon = 'plain', armor = 'none';
 let stock = { scale: 0, claw: 0, parts: {}, crafted: [] };
 
@@ -26,7 +26,7 @@ const RK = () => M().ranks[rank];
 const W = () => WEAPONS[weapon];
 const A = () => ARMORS[armor];
 const maxHp = () => 50 + (A().hp || 0);
-const pmax = i => Math.round(RK().hp * M().parts[i].f);
+const need = (i, k) => Math.round(RK().hp * M().parts[i].f * TIER_MULT[k - 1]);  // damage to reach tier k (1-3)
 const partOf = c => c <= 1 ? 0 : c <= 4 ? 1 : 2;
 const burnDmg = () => A().burnHalf ? Math.ceil(RK().dot / 2) : RK().dot;
 function owned(k) { const it = WEAPONS[k] || ARMORS[k]; return !it.craft || stock.crafted.includes(k); }
@@ -77,8 +77,8 @@ function gravity() {
 function newHunt() {
   makeBoard();
   php = maxHp(); shield = 0; mhp = RK().hp; planIdx = 0; busy = false; sel = null; over = false; flash = null;
-  run = { scale: 0, claw: 0 }; burn = 0; chill = 0; poison = 0; charge = 0; stun = 0; stunMax = 6; stunned = false;
-  pdmg = [0, 0, 0]; pbroken = [false, false, false];
+  run = { scale: 0, claw: 0 }; burn = 0; chill = 0; poison = 0; charge = 0; stun = 0; stunMax = 6; stunned = false; stagger = 0;
+  pdmg = [0, 0, 0]; ptier = [0, 0, 0];
   $('over').className = 'over'; $('log').innerHTML = '';
   setArt();
   log(RANK_NAME[rank] + ' Rank ' + M().name + ' appears. Weak to ' + ELEMENT_ICON[M().weak] + '.');
@@ -101,6 +101,7 @@ async function resolveAll(st) {
         if (w.slash && n >= 4) { d += w.slash; st.slash++; }
         if (w.element && w.element === M().weak) { d *= 1.3; st.weak = 1; }
         if (chill > 0) d *= 0.5;
+        if (ptier[1] >= 2) d *= 1.15;
         d = Math.round(d * mult); mhp -= d; st.dmg += d;
         rn.cells.forEach(([r, c]) => { pdmg[partOf(c)] += d * w.part / n; });
         if (w.poison) st.atk++;
@@ -111,9 +112,7 @@ async function resolveAll(st) {
       if (rn.t === 3) { const m = n + (n >= 4 ? 1 : 0); run.scale += m; st.scale += m; }
       if (rn.t === 4) { const m = n + (n >= 4 ? 1 : 0); run.claw += m; st.claw += m; }
     }
-    for (let p = 0; p < 3; p++) if (!pbroken[p] && pdmg[p] >= pmax(p)) {
-      pbroken[p] = true; st.breaks.push(M().parts[p].n); pulse('burst' + p, 1100); anim(['mhead', 'mbody', 'mtail'][p], 'hit');
-    }
+    for (let p = 0; p < 3; p++) while (ptier[p] < 3 && pdmg[p] >= need(p, ptier[p] + 1)) tierUp(p, st);
     // Matches clear neighboring ash and thaw neighboring ice.
     [...clear].forEach(k => {
       const [r, c] = k.split(',').map(Number);
@@ -129,13 +128,22 @@ async function resolveAll(st) {
     flash = null; gravity(); render(); await sleep(200);
   }
   if (st.atk) { charge += st.atk; while (charge >= 3) { charge -= 3; poison = 3; st.pois = 1; } }
-  if (st.stun && !stunned) { stun += st.stun; if (stun >= stunMax) { stun = 0; stunMax += 3; stunned = true; st.stunned = 1; } }
+  if (st.stun && !stunned && !stagger) { stun += st.stun; if (stun >= stunMax) { stun = 0; stunMax += 3; stunned = true; st.stunned = 1; } }
   return chain;
 }
-const newStats = () => ({ dmg: 0, shield: 0, heal: 0, scale: 0, claw: 0, slash: 0, ash: 0, thaw: 0, atk: 0, stun: 0, cured: 0, pois: 0, weak: 0, stunned: 0, breaks: [] });
+function tierUp(p, st) {
+  const k = ++ptier[p], P = M().parts[p];
+  st.breaks.push(P.n + ' ' + k + '/3: ' + P.tiers[k - 1]);
+  const t = $('burst' + p).querySelector('text'); if (t) t.textContent = k === 3 ? 'STAGGER!' : 'BREAK ' + k + '/3';
+  pulse('burst' + p, 1100); anim(['mhead', 'mbody', 'mtail'][p], 'hit');
+  if (p === 2 && k === 2 && (plan.type === 'sweep' || plan.type === 'gust')) plan.type = 'strike';
+  if (k === 3) { stagger = 2 + rnd(2); stunned = false; st.stagger = stagger; }
+}
+const newStats = () => ({ dmg: 0, shield: 0, heal: 0, scale: 0, claw: 0, slash: 0, ash: 0, thaw: 0, atk: 0, stun: 0, cured: 0, pois: 0, weak: 0, stunned: 0, stagger: 0, breaks: [] });
 
 function planNext() {
-  const cyc = RK().cycle, type = cyc[planIdx % cyc.length]; planIdx++;
+  const cyc = RK().cycle; let type = cyc[planIdx % cyc.length]; planIdx++;
+  if ((type === 'sweep' || type === 'gust') && ptier[2] >= 2) type = 'strike';
   const rows = [], cells = new Set();
   const want = type === 'burn1' || type === 'blizzard' ? 1 : type === 'burn2' ? 2 : 0;
   while (rows.length < want) { const r = rnd(R); if (!rows.includes(r)) rows.push(r); }
@@ -145,7 +153,9 @@ function planNext() {
   }
   plan = { type, rows, cells };
 }
+// Returns damage taken, or -1 if the attack missed (head scarred at tier 2+).
 function hit(d, ignoreShield) {
+  if (ptier[0] >= 2 && Math.random() < .25) return -1;
   let take = d;
   if (!ignoreShield) { const a = Math.min(shield, d); shield -= a; take = d - a; }
   php -= take; return take;
@@ -169,6 +179,11 @@ async function monsterTurn() {
   if (poison > 0) { mhp -= 3; poison--; log('Poison eats at ' + M().name + ' for 3.'); render(); if (mhp <= 0) return win(); await sleep(300); }
   if (burn > 0) { const bd = burnDmg(); php -= bd; burn--; log('You burn for ' + bd + (burn ? '' : ' (the flames die out)') + '.'); render(); if (php <= 0) return lose(); await sleep(300); }
   if (chill > 0) { chill--; if (!chill) log('The chill wears off.'); }
+  if (stagger > 0) {
+    stagger--; anim('monAnim', 'hit');
+    log(M().name + ' is staggered and can\'t move! (' + (stagger ? stagger + ' more turn' + (stagger > 1 ? 's' : '') : 'it recovers next turn') + ')');
+    busy = false; render(); return;
+  }
   if (stunned) {
     stunned = false; anim('monAnim', 'hit');
     log(M().name + ' is stunned and loses its turn! Its ' + plan.type.replace(/\d/, '') + ' move is delayed.');
@@ -177,15 +192,16 @@ async function monsterTurn() {
   const d = RK().dmg, t = plan.type;
   if (['breath', 'burn1', 'burn2', 'chill', 'freeze', 'blizzard'].includes(t)) { pulse('breath', 700); anim('monAnim', 'hit'); }
   if (['strike', 'sweep', 'rage', 'gust'].includes(t)) { anim('monAnim', 'lunge2'); anim('hunterAnim', 'hit'); }
-  if (t === 'strike') log(M().strike + ': you take ' + hit(d) + '.');
+  const took = x => x < 0 ? 'it misses! (scarred eye)' : 'you take ' + x;
+  if (t === 'strike') log(M().strike + ': ' + took(hit(d)) + '.');
   if (t === 'breath') { burn = 3; log('Fire Breath! You are burning. Match 🌿 to cure it.'); }
   if (t === 'burn1' || t === 'burn2') { plan.rows.forEach(r => { for (let c = 0; c < C; c++) { board[r][c] = ASH; ice[r][c] = false; } }); log('Ember Breath! Row ' + plan.rows.map(r => r + 1).join(' and ') + ' turns to ash.'); }
-  if (t === 'sweep') { const x = hit(d, true); shield = 0; log('Tail Sweep: you take ' + x + ' and your shield breaks.'); }
-  if (t === 'rage') log('Rage! You take ' + hit(d * 2) + '.');
+  if (t === 'sweep') { const x = hit(d, true); if (x >= 0) shield = 0; log('Tail Sweep: ' + took(x) + (x >= 0 ? ' and your shield breaks.' : '')); }
+  if (t === 'rage') log('Rage! ' + took(hit(d * 2)) + '.');
   if (t === 'freeze') { plan.cells.forEach(k => { const [r, c] = k.split(',').map(Number); if (board[r][c] !== ASH) ice[r][c] = true; }); log('Frost Bite! ' + plan.cells.size + ' tiles freeze solid.'); }
-  if (t === 'chill') { const x = hit(Math.round(d * 0.6)); if (!A().chillImmune) chill = 2; log('Frost Breath: you take ' + x + (A().chillImmune ? '. Your armor shrugs off the chill.' : ' and you are chilled.')); }
-  if (t === 'gust') { const x = hit(d, true); shield = 0; log('Wing Gust: you take ' + x + ' and your shield breaks.'); }
-  if (t === 'blizzard') { plan.rows.forEach(r => { for (let c = 0; c < C; c++) if (board[r][c] !== ASH) ice[r][c] = true; }); log('Blizzard! Row ' + (plan.rows[0] + 1) + ' freezes. You take ' + hit(d) + '.'); }
+  if (t === 'chill') { const x = hit(Math.round(d * 0.6)); if (x >= 0 && !A().chillImmune) chill = 2; log('Frost Breath: ' + took(x) + (x < 0 ? '' : A().chillImmune ? '. Your armor shrugs off the chill.' : ' and you are chilled.')); }
+  if (t === 'gust') { const x = hit(d, true); if (x >= 0) shield = 0; log('Wing Gust: ' + took(x) + (x >= 0 ? ' and your shield breaks.' : '')); }
+  if (t === 'blizzard') { plan.rows.forEach(r => { for (let c = 0; c < C; c++) if (board[r][c] !== ASH) ice[r][c] = true; }); log('Blizzard! Row ' + (plan.rows[0] + 1) + ' freezes; ' + took(hit(d)) + '.'); }
   render();
   if (php <= 0) return lose();
   if (!hasMove()) reshuffle();
@@ -211,9 +227,10 @@ async function tap(r, c) {
   if (st.shield) bits.push('+' + st.shield + ' shield'); if (st.heal) bits.push('+' + st.heal + ' HP');
   if (st.scale) bits.push('+' + st.scale + ' ore'); if (st.claw) bits.push('+' + st.claw + ' shard');
   if (st.ash) bits.push(st.ash + ' ash cleared'); if (st.thaw) bits.push(st.thaw + ' tiles thawed');
-  if (st.breaks.length) bits.push(st.breaks.join(' and ') + ' broken!');
+  if (st.breaks.length) bits.push(st.breaks.join('; ') + '!');
+  if (st.stagger) { bits.push(M().name + ' is STAGGERED for ' + st.stagger + ' turns!'); const t = $('stunBanner').querySelector('text'); if (t) t.textContent = '💥 STAGGERED!'; pulse('stunBanner', 1800); }
   if (st.pois) bits.push(M().name + ' is poisoned!'); if (st.cured) bits.push('status cured');
-  if (st.stunned) { bits.push(M().name + ' is STUNNED!'); pulse('stunBanner', 1600); anim('monAnim', 'hit'); }
+  if (st.stunned) { bits.push(M().name + ' is STUNNED!'); const t = $('stunBanner').querySelector('text'); if (t) t.textContent = '💫 STUNNED!'; pulse('stunBanner', 1600); anim('monAnim', 'hit'); }
   log('You: ' + bits.join(', ') + (chain > 1 ? ' (' + chain + 'x cascade)' : '') + '.');
   if (mhp <= 0) return win();
   await monsterTurn();
@@ -223,18 +240,19 @@ function win() {
   over = true; busy = false; const w = DROP_WEIGHTS[rank];
   stock.scale += run.scale; stock.claw += run.claw;
   const lines = M().parts.map((P, i) => {
-    const ratio = pdmg[i] / pmax(i);
-    const rolls = 1 + (ratio >= .5 ? 1 : 0) + (pbroken[i] ? 2 : 0);
+    const tier = ptier[i];
+    const rolls = 1 + tier + (tier === 0 && pdmg[i] >= need(i, 1) / 2 ? 1 : 0);
+    const rare = tier === 3 ? w[2] * 2 : w[2];
     const got = [];
-    for (let k = 0; k < rolls; k++) { const x = rnd(100); got.push(x < w[2] ? 2 : x < w[2] + w[1] ? 1 : 0); }
-    if (pbroken[i] && Math.max(...got) < 1) got[0] = 1;
+    for (let k = 0; k < rolls; k++) { const x = rnd(100); got.push(x < rare ? 2 : x < rare + w[1] ? 1 : 0); }
+    if (tier >= 2 && Math.max(...got) < 1) got[0] = 1;
     const cnt = {};
     got.forEach(t => { const nm = P.items[t]; stock.parts[nm] = (stock.parts[nm] || 0) + 1; const lab = (t === 2 ? '💎 ' : t === 1 ? '★ ' : '') + nm; cnt[lab] = (cnt[lab] || 0) + 1; });
-    return '<div><b>' + P.n + '</b>' + (pbroken[i] ? ' (broken)' : '') + ', ' + rolls + ' roll' + (rolls > 1 ? 's' : '') + ': ' + Object.entries(cnt).map(([k, v]) => k + ' x' + v).join(', ') + '</div>';
+    return '<div><b>' + P.n + '</b> ' + tier + '/3, ' + rolls + ' roll' + (rolls > 1 ? 's' : '') + ': ' + Object.entries(cnt).map(([k, v]) => k + ' x' + v).join(', ') + '</div>';
   });
   saveStock(); render(); renderForge();
   const o = $('over');
-  o.innerHTML = '<h2>Hunt complete!</h2>' + lines.join('') + '<div style="font-size:13px">Harvested: ◆ ' + run.scale + ' Ember Ore, ▲ ' + run.claw + ' Bone Shard</div><div style="font-size:12px;opacity:.8">More damage to a part means more rolls. Breaking a part adds 2 rolls and guarantees a ★ or better. Open ⚒️ Forge to craft gear.</div><button id="o1">Hunt again</button>';
+  o.innerHTML = '<h2>Hunt complete!</h2>' + lines.join('') + '<div style="font-size:13px">Harvested: ◆ ' + run.scale + ' Ember Ore, ▲ ' + run.claw + ' Bone Shard</div><div style="font-size:12px;opacity:.8">Each damage tier adds a roll. Tier 2 guarantees a ★ or better; tier 3 doubles the 💎 chance. Open ⚒️ Forge to craft gear.</div><button id="o1">Hunt again</button>';
   o.className = 'over show'; $('o1').onclick = newHunt;
 }
 function lose() {
@@ -286,20 +304,23 @@ function render() {
   const mm = RK().hp, w = W();
   $('mname').textContent = M().name + ' ' + ELEMENT_ICON[M().element] + '  ·  weak to ' + ELEMENT_ICON[M().weak];
   $('mfill').style.width = Math.max(0, mhp / mm * 100) + '%'; $('pfill').style.width = Math.max(0, php / maxHp() * 100) + '%';
-  $('mtxt').textContent = Math.max(0, mhp) + ' / ' + mm + (poison ? '  ☠️' + poison : '') + (stunned ? '  💫 stunned' : '');
+  $('mtxt').textContent = Math.max(0, mhp) + ' / ' + mm + (poison ? '  ☠️' + poison : '') + (stunned ? '  💫 stunned' : '') + (stagger ? '  💥 staggered' : '');
   $('stunRow').style.display = w.stun ? '' : 'none';
   $('stunRow').classList.toggle('full', stunned);
   $('stunTxt').textContent = stunned ? 'STUNNED' : Math.floor(stun) + ' / ' + stunMax;
   $('stunFill').style.width = (stunned ? 100 : Math.min(100, stun / stunMax * 100)) + '%';
   $('ptxt').textContent = Math.max(0, php) + ' / ' + maxHp() + '  🛡️' + shield + (burn ? '  🔥' + burn : '') + (chill ? '  🥶' + chill : '') + '  ◆' + run.scale + ' ▲' + run.claw;
   $('wdesc').textContent = w.desc + (w.poison ? ' Charge: ' + '●'.repeat(charge) + '○'.repeat(3 - charge) : '') + (w.stun ? ' Stun: ' + Math.floor(stun) + '/' + stunMax + '.' : '') + (A().desc ? ' | ' + A().desc : '');
-  $('tele').innerHTML = over ? 'The hunt is over.' : stunned ? '💫 <b>Stunned!</b> ' + M().name + ' skips its next turn.<br>After that: ' + teleText() : 'Next monster move:<br>' + teleText();
+  $('tele').innerHTML = over ? 'The hunt is over.' : stagger ? '💥 <b>Staggered!</b> ' + M().name + ' can\'t move for ' + stagger + ' more turn' + (stagger > 1 ? 's' : '') + '.<br>After that: ' + teleText() : stunned ? '💫 <b>Stunned!</b> ' + M().name + ' skips its next turn.<br>After that: ' + teleText() : 'Next monster move:<br>' + teleText();
   const pl = Object.entries(stock.parts).filter(([, v]) => v > 0).map(([k, v]) => k + ' x' + v).join(', ');
   $('stock').innerHTML = '<span><b>Bag:</b> ◆ Ember Ore ' + stock.scale + ' &nbsp; ▲ Bone Shard ' + stock.claw + (pl ? '<br><span style="font-size:12px;color:var(--mute)">' + pl + '</span>' : '') + '</span>';
-  $('parts').innerHTML = M().parts.map((P, i) => { const pc = Math.min(100, pdmg[i] / pmax(i) * 100); return '<div class="part' + (pbroken[i] ? ' brk' : '') + '" style="grid-column:span ' + (i === 1 ? 3 : 2) + '">' + P.n + (pbroken[i] ? ' (broken)' : '') + '<div class="pt"><div class="pf" style="width:' + pc + '%"></div></div></div>'; }).join('');
-  ['mhead', 'mbody', 'mtail'].forEach((id, i) => { const e = $(id); if (e) e.classList.toggle('brk', pbroken[i]); });
+  $('parts').innerHTML = M().parts.map((P, i) => {
+    const k = ptier[i], lo = k ? need(i, k) : 0, pc = k >= 3 ? 100 : Math.min(100, (pdmg[i] - lo) / (need(i, k + 1) - lo) * 100);
+    return '<div class="part' + (k ? ' brk' : '') + '" style="grid-column:span ' + (i === 1 ? 3 : 2) + '">' + P.n + ' ' + k + '/3<div class="pt"><div class="pf" style="width:' + pc + '%"></div></div></div>';
+  }).join('');
+  ['mhead', 'mbody', 'mtail'].forEach((id, i) => { const e = $(id); if (e) [1, 2, 3].forEach(k => e.classList.toggle('t' + k, ptier[i] >= k)); });
   $('flames').classList.toggle('show', burn > 0); $('frost').classList.toggle('show', chill > 0); $('bubbles').classList.toggle('show', poison > 0);
-  $('stars').classList.toggle('show', stunned);
+  $('stars').classList.toggle('show', stunned || stagger > 0);
   $('hsword').style.display = w.cls === 'hammer' ? 'none' : ''; $('hhammer').style.display = w.cls === 'hammer' ? '' : 'none';
   $('hblade').setAttribute('fill', w.col); $('hhead').setAttribute('fill', w.col);
   $('htorso').setAttribute('fill', armor === 'mail' ? '#a8402a' : armor === 'rmail' ? '#4f8fc0' : '#2f6fb5');

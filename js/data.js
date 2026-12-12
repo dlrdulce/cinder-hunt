@@ -1,5 +1,5 @@
 // Game data. To add a monster, weapon, armor or recipe, add an entry here (and art in art.js).
-const VERSION = '0.7.1';
+const VERSION = '0.8.0';
 
 const TILES = [
   { g: '⚔️', c: '#d9482f' },  // 0 attack
@@ -12,6 +12,9 @@ const TILES = [
 
 const ELEMENT_ICON = { fire: '🔥', ice: '❄️' };
 
+// Damage needed for each tier, as multiples of a part's first threshold (cumulative).
+const TIER_MULT = [1, 2.2, 3.6];
+
 // Drop weights per rank: [common, uncommon ★, rare 💎]
 const DROP_WEIGHTS = { low: [70, 25, 5], high: [55, 32, 13], g: [40, 38, 22] };
 
@@ -20,9 +23,9 @@ const MONSTERS = {
     name: 'Cindertusk', element: 'fire', weak: 'ice', strike: 'Claw Strike',
     breath: ['#ff7a2a', '#ffd34d'], broken: '#7a2c1e',
     parts: [
-      { n: 'Head', f: .22, items: ['Cindertusk Fang', 'Ember Horn', 'Ember Gem'] },
-      { n: 'Body', f: .40, items: ['Cindertusk Hide', 'Hardshell Plate', 'Cinder Core'] },
-      { n: 'Tail', f: .22, items: ['Tail Scale', 'Tail Spike', 'Magma Tip'] }
+      { n: 'Head', f: .14, items: ['Cindertusk Fang', 'Ember Horn', 'Ember Gem'], tiers: ['Horn snapped', 'Eye scarred: its attacks can now miss', 'Tusk shattered'] },
+      { n: 'Body', f: .22, items: ['Cindertusk Hide', 'Hardshell Plate', 'Cinder Core'], tiers: ['Back spikes broken', 'Hide gashed: it takes +15% damage', 'Shell cracked open'] },
+      { n: 'Tail', f: .14, items: ['Tail Scale', 'Tail Spike', 'Magma Tip'], tiers: ['Tail spikes broken', 'Tail severed: no more Tail Sweep', 'Stump scorched'] }
     ],
     ranks: {
       low:  { hp: 60,  dmg: 5, dot: 2, cycle: ['strike', 'breath', 'burn1'] },
@@ -34,9 +37,9 @@ const MONSTERS = {
     name: 'Rimefang', element: 'ice', weak: 'fire', strike: 'Ice Fang',
     breath: ['#7fd3ff', '#e8f8ff'], broken: '#2b4f70',
     parts: [
-      { n: 'Head',  f: .22, items: ['Rimefang Fang', 'Frost Horn', 'Glacier Gem'] },
-      { n: 'Body',  f: .40, items: ['Rime Hide', 'Frostplate', 'Frozen Core'] },
-      { n: 'Wings', f: .22, items: ['Wing Membrane', 'Ice Talon', 'Aurora Shard'] }
+      { n: 'Head',  f: .14, items: ['Rimefang Fang', 'Frost Horn', 'Glacier Gem'], tiers: ['Crest horns snapped', 'Eye scarred: its attacks can now miss', 'Fangs shattered'] },
+      { n: 'Body',  f: .22, items: ['Rime Hide', 'Frostplate', 'Frozen Core'], tiers: ['Ice spikes broken', 'Hide gashed: it takes +15% damage', 'Frost armor cracked open'] },
+      { n: 'Wings', f: .14, items: ['Wing Membrane', 'Ice Talon', 'Aurora Shard'], tiers: ['Wing membrane torn', 'Wing broken: no more Wing Gust', 'Wing joint cracked'] }
     ],
     ranks: {
       low:  { hp: 65,  dmg: 5, freeze: 4, cycle: ['strike', 'freeze', 'chill'] },
@@ -74,6 +77,13 @@ const RECIPES = [
 
 // Version history, newest first. Shown in the in-game Patch notes and mirrored in CHANGELOG.md.
 const CHANGELOG = [
+  { v: '0.8.0', date: '2026-12-12', title: 'Deep Wounds', notes: [
+    'Every part now breaks in 3 tiers instead of once. Each tier needs more damage than the last, and the part bar shows your progress (for example, Head 2/3).',
+    'Each tier shows on the monster. Cindertusk: horn snaps, then eye scarred, then tusk shattered. Rimefang: crest horns snap, then eye scarred, then fangs shattered. Bodies, tails and wings break in stages too.',
+    'Tier 2 weakens the monster. Head: its attacks miss 25% of the time. Body: it takes +15% damage. Tail or Wings: it loses Tail Sweep or Wing Gust (a regular strike replaces it).',
+    'Tier 3 STAGGERS the monster: it cannot move for 2 or 3 turns (random). Each part can stagger once per hunt, and stun cannot build during a stagger.',
+    'Drops: every tier adds a drop roll for that part. Tier 2 guarantees an uncommon (★); tier 3 doubles the rare (💎) chance for that part.'
+  ]},
   { v: '0.7.1', date: '2026-12-12', title: 'Clearer stuns', notes: [
     'The stun meter is now a thicker, labeled bar (💫 Stun 3 / 6) under the monster\'s health. It shows whenever a hammer is equipped.',
     'A "💫 STUNNED!" banner pops over the monster when you stun it, and the meter glows until the stun is used.',

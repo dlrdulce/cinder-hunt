@@ -2,6 +2,14 @@
 
 Versions follow MAJOR.MINOR.PATCH: a new minor version adds features, a patch version fixes or polishes. The same notes appear in the game under the 📜 version button.
 
+## v0.8.0 · Deep Wounds (2026-12-12)
+
+- Every part now breaks in 3 tiers instead of once. Each tier needs more damage than the last, and the part bar shows your progress (for example, Head 2/3).
+- Each tier shows on the monster. Cindertusk: horn snaps, then eye scarred, then tusk shattered. Rimefang: crest horns snap, then eye scarred, then fangs shattered. Bodies, tails and wings break in stages too.
+- Tier 2 weakens the monster. Head: its attacks miss 25% of the time. Body: it takes +15% damage. Tail or Wings: it loses Tail Sweep or Wing Gust (a regular strike replaces it).
+- Tier 3 STAGGERS the monster: it cannot move for 2 or 3 turns (random). Each part can stagger once per hunt, and stun cannot build during a stagger.
+- Drops: every tier adds a drop roll for that part. Tier 2 guarantees an uncommon (★); tier 3 doubles the rare (💎) chance for that part.
+
 ## v0.7.1 · Clearer stuns (2026-12-12)
 
 - The stun meter is now a thicker, labeled bar (💫 Stun 3 / 6) under the monster's health. It shows whenever a hammer is equipped.

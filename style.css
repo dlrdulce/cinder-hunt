@@ -33,10 +33,11 @@ button:disabled{opacity:.45;cursor:default}
 .arena{width:100%;display:block;background:linear-gradient(#2a1d17,#3b2418 70%,#4a2c1b);border-radius:12px;margin-bottom:10px}
 .arena.ice{background:linear-gradient(#16222e,#1f3346 70%,#2a4258)}
 .arena g{transform-box:fill-box;transform-origin:center}
-.crack{display:none}
-.brk .crack{display:inline}
-.brk .whole{display:none}
-.brk .skin{fill:var(--brk,#7a2c1e)}
+.c1,.c2,.c3{display:none}
+.t1 .c1,.t2 .c2,.t3 .c3{display:inline}
+.t1 .w1,.t2 .w2,.t3 .w3{display:none}
+.t2 .skin{filter:brightness(.88)}
+.t3 .skin{fill:var(--brk,#7a2c1e);filter:none}
 .fx{opacity:0;transition:opacity .2s}
 .fx.show{opacity:1}
 .burst text{font:900 18px system-ui,sans-serif;fill:#ffd34d;stroke:#3a1d14;stroke-width:4px;paint-order:stroke}
