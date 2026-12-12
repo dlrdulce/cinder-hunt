@@ -1,6 +1,11 @@
 # Cinder Hunt roadmap
 
-Ideas waiting to be built. Done items move to CHANGELOG.md.
+Ideas waiting to be built. Done items move to CHANGELOG.md. Research behind these ideas: the "Cinder Hunt: ideas from other games" doc.
+
+## Design pillars (decided 2026-12-12)
+- Hunts last 3 to 5 minutes and reward strategy: planning beats matching whatever is available.
+- Prepare to attack, prepare to defend: players set up big hits and get ready for the monster's big moves.
+- A little unpredictable: each hunt plays out differently, but every threat is still warned in advance.
 
 ## Next up
 1. **Oomf (impact feel).** Make every hit feel heavy: hit-stop (a split-second freeze on impact), the hunter swings at the monster on every attack match, impact sparks and a flash on the part that was hit, damage numbers and shake scaled to the size of the hit, and sound effects (slash, crunch, roar, shield clang), with a mute button.
