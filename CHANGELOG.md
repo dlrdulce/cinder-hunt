@@ -2,6 +2,13 @@
 
 Versions follow MAJOR.MINOR.PATCH: a new minor version adds features, a patch version fixes or polishes. The same notes appear in the game under the 📜 version button.
 
+## v0.9.0 · Out of Reach (2026-12-12)
+
+- Rimefang can now Take Flight, and Cindertusk can Burrow underground. Both are telegraphed and last 2 turns.
+- While the monster is out of reach, your attacks deal only 30% damage and cannot damage its parts. It attacks from above or below (Icicle Rain, Tremor), then lands with a double-damage Dive Bomb or Erupt. Build shield and heal.
+- Counterplay: a hammer stun (or a stagger) knocks it out of the sky or out of the ground right away. Breaking Rimefang's wings to 2/3 grounds it for the rest of the hunt.
+- Balance: Low rank monsters have about 30% more HP and hit harder (damage 5 to 8). High rank has about 10% more HP and slightly harder hits. G rank is unchanged.
+
 ## v0.8.0 · Deep Wounds (2026-12-12)
 
 - Every part now breaks in 3 tiers instead of once. Each tier needs more damage than the last, and the part bar shows your progress (for example, Head 2/3).

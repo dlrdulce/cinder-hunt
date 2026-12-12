@@ -1,5 +1,5 @@
 // Game data. To add a monster, weapon, armor or recipe, add an entry here (and art in art.js).
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 
 const TILES = [
   { g: '⚔️', c: '#d9482f' },  // 0 attack
@@ -21,6 +21,8 @@ const DROP_WEIGHTS = { low: [70, 25, 5], high: [55, 32, 13], g: [40, 38, 22] };
 const MONSTERS = {
   cinder: {
     name: 'Cindertusk', element: 'fire', weak: 'ice', strike: 'Claw Strike',
+    // Evasive phase: 'burrow' or 'fly'. names = [start, attack while away, landing hit]. lostWith = part tier-2 break that removes it.
+    evade: { kind: 'burrow', names: ['Burrow', 'Tremor', 'Erupt'] },
     breath: ['#ff7a2a', '#ffd34d'], broken: '#7a2c1e',
     parts: [
       { n: 'Head', f: .14, items: ['Cindertusk Fang', 'Ember Horn', 'Ember Gem'], tiers: ['Horn snapped', 'Eye scarred: its attacks can now miss', 'Tusk shattered'] },
@@ -28,13 +30,14 @@ const MONSTERS = {
       { n: 'Tail', f: .14, items: ['Tail Scale', 'Tail Spike', 'Magma Tip'], tiers: ['Tail spikes broken', 'Tail severed: no more Tail Sweep', 'Stump scorched'] }
     ],
     ranks: {
-      low:  { hp: 60,  dmg: 5, dot: 2, cycle: ['strike', 'breath', 'burn1'] },
-      high: { hp: 90,  dmg: 7, dot: 3, cycle: ['strike', 'breath', 'sweep', 'burn1'] },
-      g:    { hp: 110, dmg: 8, dot: 4, cycle: ['strike', 'breath', 'burn2', 'sweep', 'rage'] }
+      low:  { hp: 78,  dmg: 8, dot: 3, cycle: ['strike', 'breath', 'evade', 'burn1'] },
+      high: { hp: 100, dmg: 8, dot: 3, cycle: ['strike', 'breath', 'sweep', 'evade', 'burn1'] },
+      g:    { hp: 110, dmg: 8, dot: 4, cycle: ['strike', 'breath', 'burn2', 'evade', 'sweep', 'rage'] }
     }
   },
   rime: {
     name: 'Rimefang', element: 'ice', weak: 'fire', strike: 'Ice Fang',
+    evade: { kind: 'fly', names: ['Take Flight', 'Icicle Rain', 'Dive Bomb'], lostWith: 2 },
     breath: ['#7fd3ff', '#e8f8ff'], broken: '#2b4f70',
     parts: [
       { n: 'Head',  f: .14, items: ['Rimefang Fang', 'Frost Horn', 'Glacier Gem'], tiers: ['Crest horns snapped', 'Eye scarred: its attacks can now miss', 'Fangs shattered'] },
@@ -42,9 +45,9 @@ const MONSTERS = {
       { n: 'Wings', f: .14, items: ['Wing Membrane', 'Ice Talon', 'Aurora Shard'], tiers: ['Wing membrane torn', 'Wing broken: no more Wing Gust', 'Wing joint cracked'] }
     ],
     ranks: {
-      low:  { hp: 65,  dmg: 5, freeze: 4, cycle: ['strike', 'freeze', 'chill'] },
-      high: { hp: 95,  dmg: 7, freeze: 5, cycle: ['strike', 'freeze', 'chill', 'gust'] },
-      g:    { hp: 115, dmg: 9, freeze: 6, cycle: ['strike', 'freeze', 'chill', 'blizzard', 'gust'] }
+      low:  { hp: 80,  dmg: 8, freeze: 4, cycle: ['strike', 'freeze', 'evade', 'chill'] },
+      high: { hp: 105, dmg: 8, freeze: 5, cycle: ['strike', 'freeze', 'chill', 'evade', 'gust'] },
+      g:    { hp: 115, dmg: 9, freeze: 6, cycle: ['strike', 'freeze', 'chill', 'evade', 'blizzard', 'gust'] }
     }
   }
 };
@@ -77,6 +80,12 @@ const RECIPES = [
 
 // Version history, newest first. Shown in the in-game Patch notes and mirrored in CHANGELOG.md.
 const CHANGELOG = [
+  { v: '0.9.0', date: '2026-12-12', title: 'Out of Reach', notes: [
+    'Rimefang can now Take Flight, and Cindertusk can Burrow underground. Both are telegraphed and last 2 turns.',
+    'While the monster is out of reach, your attacks deal only 30% damage and cannot damage its parts. It attacks from above or below (Icicle Rain, Tremor), then lands with a double-damage Dive Bomb or Erupt. Build shield and heal.',
+    'Counterplay: a hammer stun (or a stagger) knocks it out of the sky or out of the ground right away. Breaking Rimefang\'s wings to 2/3 grounds it for the rest of the hunt.',
+    'Balance: Low rank monsters have about 30% more HP and hit harder (damage 5 to 8). High rank has about 10% more HP and slightly harder hits. G rank is unchanged.'
+  ]},
   { v: '0.8.0', date: '2026-12-12', title: 'Deep Wounds', notes: [
     'Every part now breaks in 3 tiers instead of once. Each tier needs more damage than the last, and the part bar shows your progress (for example, Head 2/3).',
     'Each tier shows on the monster. Cindertusk: horn snaps, then eye scarred, then tusk shattered. Rimefang: crest horns snap, then eye scarred, then fangs shattered. Bodies, tails and wings break in stages too.',

@@ -7,7 +7,7 @@ const RANK_NAME = { low: 'Low', high: 'High', g: 'G' };
 
 // ---------- State ----------
 let board, ice, php, shield, mhp, planIdx, plan, busy, sel, over, flash, run;
-let burn, chill, poison, charge, stun, stunMax, stunned, stagger, pdmg, ptier;
+let burn, chill, poison, charge, stun, stunMax, stunned, stagger, pdmg, ptier, away, queue;
 let mon = 'cinder', rank = 'low', weapon = 'plain', armor = 'none';
 let stock = { scale: 0, claw: 0, parts: {}, crafted: [] };
 
@@ -77,7 +77,7 @@ function gravity() {
 function newHunt() {
   makeBoard();
   php = maxHp(); shield = 0; mhp = RK().hp; planIdx = 0; busy = false; sel = null; over = false; flash = null;
-  run = { scale: 0, claw: 0 }; burn = 0; chill = 0; poison = 0; charge = 0; stun = 0; stunMax = 6; stunned = false; stagger = 0;
+  run = { scale: 0, claw: 0 }; burn = 0; chill = 0; poison = 0; charge = 0; stun = 0; stunMax = 6; stunned = false; stagger = 0; away = false; queue = [];
   pdmg = [0, 0, 0]; ptier = [0, 0, 0];
   $('over').className = 'over'; $('log').innerHTML = '';
   setArt();
@@ -102,8 +102,9 @@ async function resolveAll(st) {
         if (w.element && w.element === M().weak) { d *= 1.3; st.weak = 1; }
         if (chill > 0) d *= 0.5;
         if (ptier[1] >= 2) d *= 1.15;
+        if (away) { d *= 0.3; st.away = 1; }
         d = Math.round(d * mult); mhp -= d; st.dmg += d;
-        rn.cells.forEach(([r, c]) => { pdmg[partOf(c)] += d * w.part / n; });
+        if (!away) rn.cells.forEach(([r, c]) => { pdmg[partOf(c)] += d * w.part / n; });
         if (w.poison) st.atk++;
         if (w.stun && rn.vert) st.stun += n * w.stun;
       }
@@ -129,6 +130,7 @@ async function resolveAll(st) {
   }
   if (st.atk) { charge += st.atk; while (charge >= 3) { charge -= 3; poison = 3; st.pois = 1; } }
   if (st.stun && !stunned && !stagger) { stun += st.stun; if (stun >= stunMax) { stun = 0; stunMax += 3; stunned = true; st.stunned = 1; } }
+  if (away && (stunned || stagger)) { away = false; queue = []; st.grounded = 1; planNext(); }
   return chain;
 }
 function tierUp(p, st) {
@@ -137,12 +139,16 @@ function tierUp(p, st) {
   const t = $('burst' + p).querySelector('text'); if (t) t.textContent = k === 3 ? 'STAGGER!' : 'BREAK ' + k + '/3';
   pulse('burst' + p, 1100); anim(['mhead', 'mbody', 'mtail'][p], 'hit');
   if (p === 2 && k === 2 && (plan.type === 'sweep' || plan.type === 'gust')) plan.type = 'strike';
+  if (k === 2 && M().evade.lostWith === p && plan.type === 'evade') plan.type = 'strike';
   if (k === 3) { stagger = 2 + rnd(2); stunned = false; st.stagger = stagger; }
 }
-const newStats = () => ({ dmg: 0, shield: 0, heal: 0, scale: 0, claw: 0, slash: 0, ash: 0, thaw: 0, atk: 0, stun: 0, cured: 0, pois: 0, weak: 0, stunned: 0, stagger: 0, breaks: [] });
+const newStats = () => ({ dmg: 0, shield: 0, heal: 0, scale: 0, claw: 0, slash: 0, ash: 0, thaw: 0, atk: 0, stun: 0, cured: 0, pois: 0, weak: 0, stunned: 0, stagger: 0, away: 0, grounded: 0, breaks: [] });
 
 function planNext() {
-  const cyc = RK().cycle; let type = cyc[planIdx % cyc.length]; planIdx++;
+  let type;
+  if (queue.length) type = queue.shift();
+  else { const cyc = RK().cycle; type = cyc[planIdx % cyc.length]; planIdx++; }
+  if (type === 'evade' && M().evade.lostWith !== undefined && ptier[M().evade.lostWith] >= 2) type = 'strike';
   if ((type === 'sweep' || type === 'gust') && ptier[2] >= 2) type = 'strike';
   const rows = [], cells = new Set();
   const want = type === 'burn1' || type === 'blizzard' ? 1 : type === 'burn2' ? 2 : 0;
@@ -171,6 +177,9 @@ function teleText() {
     case 'freeze': return '<b>Frost Bite</b>: freezes the ' + plan.cells.size + ' outlined tiles. Frozen tiles can\'t be swapped. Match them or next to them to thaw.';
     case 'chill': { const x = Math.round(d * 0.6); return '<b>Frost Breath</b>: hits for ' + x + after(x) + (A().chillImmune ? '. Your armor blocks the Chill.' : ' and chills you for 2 turns (attacks deal half). Match 🌿 to cure.'); }
     case 'gust': return '<b>Wing Gust</b>: hits for ' + d + ', ignores your shield and breaks it.';
+    case 'evade': { const e = M().evade, fly = e.kind === 'fly'; return '<b>' + e.names[0] + '</b>: ' + M().name + (fly ? ' flies out of reach' : ' digs underground') + ' for 2 turns. Your attacks deal only 30% and can\'t hit its parts, then it lands with ' + e.names[2] + ' for ' + (d * 2) + '. Build shield! A stun knocks it ' + (fly ? 'down' : 'out') + '.' + (e.lostWith !== undefined ? ' Breaking its ' + M().parts[e.lostWith].n.toLowerCase() + ' to 2/3 grounds it for good.' : ''); }
+    case 'evmid': { const x = Math.round(d * 0.6); return '<b>' + M().evade.names[1] + '</b> (out of reach): hits for ' + x + after(x) + '.'; }
+    case 'evend': return '<b>' + M().evade.names[2] + '</b>: lands for ' + (d * 2) + after(d * 2) + '. Last chance to build shield, or stun it to cancel!';
     case 'blizzard': return '<b>Blizzard</b>: freezes all of row ' + rows + ' and hits for ' + d + after(d) + '.';
   }
 }
@@ -201,6 +210,9 @@ async function monsterTurn() {
   if (t === 'freeze') { plan.cells.forEach(k => { const [r, c] = k.split(',').map(Number); if (board[r][c] !== ASH) ice[r][c] = true; }); log('Frost Bite! ' + plan.cells.size + ' tiles freeze solid.'); }
   if (t === 'chill') { const x = hit(Math.round(d * 0.6)); if (x >= 0 && !A().chillImmune) chill = 2; log('Frost Breath: ' + took(x) + (x < 0 ? '' : A().chillImmune ? '. Your armor shrugs off the chill.' : ' and you are chilled.')); }
   if (t === 'gust') { const x = hit(d, true); if (x >= 0) shield = 0; log('Wing Gust: ' + took(x) + (x >= 0 ? ' and your shield breaks.' : '')); }
+  if (t === 'evade') { away = true; queue = ['evmid', 'evend']; log(M().evade.names[0] + '! ' + M().name + (M().evade.kind === 'fly' ? ' takes to the sky.' : ' burrows underground.')); }
+  if (t === 'evmid') log(M().evade.names[1] + ': ' + took(hit(Math.round(d * 0.6))) + '.');
+  if (t === 'evend') { away = false; anim('monAnim', 'lunge2'); anim('hunterAnim', 'hit'); log(M().evade.names[2] + '! ' + took(hit(d * 2)) + '.'); }
   if (t === 'blizzard') { plan.rows.forEach(r => { for (let c = 0; c < C; c++) if (board[r][c] !== ASH) ice[r][c] = true; }); log('Blizzard! Row ' + (plan.rows[0] + 1) + ' freezes; ' + took(hit(d)) + '.'); }
   render();
   if (php <= 0) return lose();
@@ -227,6 +239,8 @@ async function tap(r, c) {
   if (st.shield) bits.push('+' + st.shield + ' shield'); if (st.heal) bits.push('+' + st.heal + ' HP');
   if (st.scale) bits.push('+' + st.scale + ' ore'); if (st.claw) bits.push('+' + st.claw + ' shard');
   if (st.ash) bits.push(st.ash + ' ash cleared'); if (st.thaw) bits.push(st.thaw + ' tiles thawed');
+  if (st.away) bits.push('(out of reach: 30% damage)');
+  if (st.grounded) bits.push(M().name + (M().evade.kind === 'fly' ? ' is knocked out of the sky!' : ' is knocked out of the ground!'));
   if (st.breaks.length) bits.push(st.breaks.join('; ') + '!');
   if (st.stagger) { bits.push(M().name + ' is STAGGERED for ' + st.stagger + ' turns!'); const t = $('stunBanner').querySelector('text'); if (t) t.textContent = '💥 STAGGERED!'; pulse('stunBanner', 1800); }
   if (st.pois) bits.push(M().name + ' is poisoned!'); if (st.cured) bits.push('status cured');
@@ -321,6 +335,8 @@ function render() {
   ['mhead', 'mbody', 'mtail'].forEach((id, i) => { const e = $(id); if (e) [1, 2, 3].forEach(k => e.classList.toggle('t' + k, ptier[i] >= k)); });
   $('flames').classList.toggle('show', burn > 0); $('frost').classList.toggle('show', chill > 0); $('bubbles').classList.toggle('show', poison > 0);
   $('stars').classList.toggle('show', stunned || stagger > 0);
+  $('monSlot').classList.toggle('air', away && M().evade.kind === 'fly');
+  $('monSlot').classList.toggle('under', away && M().evade.kind === 'burrow');
   $('hsword').style.display = w.cls === 'hammer' ? 'none' : ''; $('hhammer').style.display = w.cls === 'hammer' ? '' : 'none';
   $('hblade').setAttribute('fill', w.col); $('hhead').setAttribute('fill', w.col);
   $('htorso').setAttribute('fill', armor === 'mail' ? '#a8402a' : armor === 'rmail' ? '#4f8fc0' : '#2f6fb5');

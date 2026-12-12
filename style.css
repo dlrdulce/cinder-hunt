@@ -38,6 +38,9 @@ button:disabled{opacity:.45;cursor:default}
 .t1 .w1,.t2 .w2,.t3 .w3{display:none}
 .t2 .skin{filter:brightness(.88)}
 .t3 .skin{fill:var(--brk,#7a2c1e);filter:none}
+#monSlot{transition:transform .5s ease,opacity .5s ease}
+#monSlot.air{transform:translate(14px,-46px) scale(.78)}
+#monSlot.under{transform:translateY(54px);opacity:.3}
 .fx{opacity:0;transition:opacity .2s}
 .fx.show{opacity:1}
 .burst text{font:900 18px system-ui,sans-serif;fill:#ffd34d;stroke:#3a1d14;stroke-width:4px;paint-order:stroke}
