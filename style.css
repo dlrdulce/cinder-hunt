@@ -24,7 +24,11 @@ button:disabled{opacity:.45;cursor:default}
 .track{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
 .fill{height:100%;transition:width .3s}
 #mfill{background:var(--mon)}#pfill{background:#46a35a}
-#stunTrack{height:4px;margin-top:3px}#stunFill{background:var(--gold)}
+.stunrow{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;margin-top:6px;color:var(--gold)}
+.stunrow .track{flex:1;height:9px}
+#stunFill{background:var(--gold)}
+.stunrow.full #stunFill{animation:glow .6s ease-in-out infinite alternate}
+@keyframes glow{to{opacity:.45}}
 
 .arena{width:100%;display:block;background:linear-gradient(#2a1d17,#3b2418 70%,#4a2c1b);border-radius:12px;margin-bottom:10px}
 .arena.ice{background:linear-gradient(#16222e,#1f3346 70%,#2a4258)}

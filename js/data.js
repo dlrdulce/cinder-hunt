@@ -1,5 +1,5 @@
 // Game data. To add a monster, weapon, armor or recipe, add an entry here (and art in art.js).
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 
 const TILES = [
   { g: '⚔️', c: '#d9482f' },  // 0 attack
@@ -74,6 +74,11 @@ const RECIPES = [
 
 // Version history, newest first. Shown in the in-game Patch notes and mirrored in CHANGELOG.md.
 const CHANGELOG = [
+  { v: '0.7.1', date: '2026-12-12', title: 'Clearer stuns', notes: [
+    'The stun meter is now a thicker, labeled bar (💫 Stun 3 / 6) under the monster\'s health. It shows whenever a hammer is equipped.',
+    'A "💫 STUNNED!" banner pops over the monster when you stun it, and the meter glows until the stun is used.',
+    'While the monster is stunned, the move box says it will skip its next turn and shows the move that comes after.'
+  ]},
   { v: '0.7.0', date: '2026-12-11', title: 'The Frost Update', notes: [
     'New monster: Rimefang, an ice wyvern. Its Frost Bite freezes tiles so they cannot be swapped; match them or next to them to thaw.',
     'New status: Chill. Your attack matches deal half damage for 2 turns. Match 🌿 to cure it.',

@@ -213,7 +213,7 @@ async function tap(r, c) {
   if (st.ash) bits.push(st.ash + ' ash cleared'); if (st.thaw) bits.push(st.thaw + ' tiles thawed');
   if (st.breaks.length) bits.push(st.breaks.join(' and ') + ' broken!');
   if (st.pois) bits.push(M().name + ' is poisoned!'); if (st.cured) bits.push('status cured');
-  if (st.stunned) { bits.push(M().name + ' is STUNNED!'); pulse('stars', 1500); }
+  if (st.stunned) { bits.push(M().name + ' is STUNNED!'); pulse('stunBanner', 1600); anim('monAnim', 'hit'); }
   log('You: ' + bits.join(', ') + (chain > 1 ? ' (' + chain + 'x cascade)' : '') + '.');
   if (mhp <= 0) return win();
   await monsterTurn();
@@ -287,11 +287,13 @@ function render() {
   $('mname').textContent = M().name + ' ' + ELEMENT_ICON[M().element] + '  ·  weak to ' + ELEMENT_ICON[M().weak];
   $('mfill').style.width = Math.max(0, mhp / mm * 100) + '%'; $('pfill').style.width = Math.max(0, php / maxHp() * 100) + '%';
   $('mtxt').textContent = Math.max(0, mhp) + ' / ' + mm + (poison ? '  ☠️' + poison : '') + (stunned ? '  💫 stunned' : '');
-  $('stunTrack').style.display = w.stun ? '' : 'none';
+  $('stunRow').style.display = w.stun ? '' : 'none';
+  $('stunRow').classList.toggle('full', stunned);
+  $('stunTxt').textContent = stunned ? 'STUNNED' : Math.floor(stun) + ' / ' + stunMax;
   $('stunFill').style.width = (stunned ? 100 : Math.min(100, stun / stunMax * 100)) + '%';
   $('ptxt').textContent = Math.max(0, php) + ' / ' + maxHp() + '  🛡️' + shield + (burn ? '  🔥' + burn : '') + (chill ? '  🥶' + chill : '') + '  ◆' + run.scale + ' ▲' + run.claw;
   $('wdesc').textContent = w.desc + (w.poison ? ' Charge: ' + '●'.repeat(charge) + '○'.repeat(3 - charge) : '') + (w.stun ? ' Stun: ' + Math.floor(stun) + '/' + stunMax + '.' : '') + (A().desc ? ' | ' + A().desc : '');
-  $('tele').innerHTML = over ? 'The hunt is over.' : 'Next monster move:<br>' + teleText();
+  $('tele').innerHTML = over ? 'The hunt is over.' : stunned ? '💫 <b>Stunned!</b> ' + M().name + ' skips its next turn.<br>After that: ' + teleText() : 'Next monster move:<br>' + teleText();
   const pl = Object.entries(stock.parts).filter(([, v]) => v > 0).map(([k, v]) => k + ' x' + v).join(', ');
   $('stock').innerHTML = '<span><b>Bag:</b> ◆ Ember Ore ' + stock.scale + ' &nbsp; ▲ Bone Shard ' + stock.claw + (pl ? '<br><span style="font-size:12px;color:var(--mute)">' + pl + '</span>' : '') + '</span>';
   $('parts').innerHTML = M().parts.map((P, i) => { const pc = Math.min(100, pdmg[i] / pmax(i) * 100); return '<div class="part' + (pbroken[i] ? ' brk' : '') + '" style="grid-column:span ' + (i === 1 ? 3 : 2) + '">' + P.n + (pbroken[i] ? ' (broken)' : '') + '<div class="pt"><div class="pf" style="width:' + pc + '%"></div></div></div>'; }).join('');

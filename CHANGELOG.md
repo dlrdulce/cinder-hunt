@@ -2,6 +2,12 @@
 
 Versions follow MAJOR.MINOR.PATCH: a new minor version adds features, a patch version fixes or polishes. The same notes appear in the game under the 📜 version button.
 
+## v0.7.1 · Clearer stuns (2026-12-12)
+
+- The stun meter is now a thicker, labeled bar (💫 Stun 3 / 6) under the monster's health. It shows whenever a hammer is equipped.
+- A "💫 STUNNED!" banner pops over the monster when you stun it, and the meter glows until the stun is used.
+- While the monster is stunned, the move box says it will skip its next turn and shows the move that comes after.
+
 ## v0.7.0 · The Frost Update (2026-12-11)
 
 - New monster: Rimefang, an ice wyvern. Its Frost Bite freezes tiles so they cannot be swapped; match them or next to them to thaw.

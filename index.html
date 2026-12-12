@@ -9,7 +9,7 @@
 </head>
 <body>
 <main id="app">
-  <div class="head"><h1>Cinder Hunt</h1><button class="ver" id="verBtn">📜 v0.7.0</button></div>
+  <div class="head"><h1>Cinder Hunt</h1><button class="ver" id="verBtn">📜 v0.7.1</button></div>
   <p class="tag">Prototype: turn-based match-3 monster hunting.</p>
 
   <div class="glabel">Monster</div>
@@ -29,7 +29,7 @@
     <div class="bar">
       <div class="bt"><b id="mname"></b><span id="mtxt"></span></div>
       <div class="track"><div class="fill" id="mfill"></div></div>
-      <div class="track" id="stunTrack"><div class="fill" id="stunFill"></div></div>
+      <div class="stunrow" id="stunRow"><span>💫 Stun</span><div class="track" id="stunTrack"><div class="fill" id="stunFill"></div></div><span id="stunTxt"></span></div>
     </div>
     <div class="bar"><div class="bt"><b>You</b><span id="ptxt"></span></div><div class="track"><div class="fill" id="pfill"></div></div></div>
   </section>
@@ -77,6 +77,7 @@
     <g id="burst0" class="fx burst"><path d="M185 30 l6 14 l14 -6 l-8 12 l12 8 l-15 2 l2 15 l-11 -10 l-11 10 l2 -15 l-15 -2 l12 -8 l-8 -12 l14 6 Z" fill="#ff7a2a"/><text x="185" y="30" text-anchor="middle">BREAK!</text></g>
     <g id="burst1" class="fx burst"><path d="M290 30 l6 14 l14 -6 l-8 12 l12 8 l-15 2 l2 15 l-11 -10 l-11 10 l2 -15 l-15 -2 l12 -8 l-8 -12 l14 6 Z" fill="#ff7a2a"/><text x="290" y="30" text-anchor="middle">BREAK!</text></g>
     <g id="burst2" class="fx burst"><path d="M410 40 l6 14 l14 -6 l-8 12 l12 8 l-15 2 l2 15 l-11 -10 l-11 10 l2 -15 l-15 -2 l12 -8 l-8 -12 l14 6 Z" fill="#ff7a2a"/><text x="410" y="40" text-anchor="middle">BREAK!</text></g>
+    <g id="stunBanner" class="fx burst"><rect x="200" y="12" width="180" height="34" rx="8" fill="#3a1d14" opacity=".85"/><text x="290" y="36" text-anchor="middle" font-size="22">💫 STUNNED!</text></g>
     <g id="breath" class="fx">
       <path id="b1" d="M148 96 Q110 80 80 76 Q60 90 80 110 Q110 112 148 104 Z" fill="#ff7a2a" opacity=".85"/>
       <path id="b2" d="M148 98 Q118 90 96 90 Q86 98 96 104 Q118 106 148 102 Z" fill="#ffd34d"/>
