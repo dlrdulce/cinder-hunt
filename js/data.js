@@ -1,5 +1,5 @@
 // Game data. To add a monster, weapon, armor or recipe, add an entry here (and art in art.js).
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 
 const TILES = [
   { g: '⚔️', c: '#d9482f' },  // 0 attack
@@ -80,6 +80,14 @@ const RECIPES = [
 
 // Version history, newest first. Shown in the in-game Patch notes and mirrored in CHANGELOG.md.
 const CHANGELOG = [
+  { v: '0.10.0', date: '2026-12-12', title: 'Game Feel', notes: [
+    'Swaps now slide: the two tiles glide into each other\'s place, and slide back if the swap doesn\'t match.',
+    'Tiles fall into gaps after a match, and new tiles drop in from the top.',
+    'Floating numbers: damage pops off the monster, and damage, heals, shield, misses and blocks pop off the hunter. Burn and poison ticks show too.',
+    '"COMBO x2!", "COMBO x3!" and so on flash over the board on cascades.',
+    'The arena shakes on big hits (15+ damage dealt or 10+ taken).',
+    'No rule changes: balance is the same as v0.9.0.'
+  ]},
   { v: '0.9.0', date: '2026-12-12', title: 'Out of Reach', notes: [
     'Rimefang can now Take Flight, and Cindertusk can Burrow underground. Both are telegraphed and last 2 turns.',
     'While the monster is out of reach, your attacks deal only 30% damage and cannot damage its parts. It attacks from above or below (Icicle Rain, Tremor), then lands with a double-damage Dive Bomb or Erupt. Build shield and heal.',

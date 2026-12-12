@@ -2,6 +2,15 @@
 
 Versions follow MAJOR.MINOR.PATCH: a new minor version adds features, a patch version fixes or polishes. The same notes appear in the game under the 📜 version button.
 
+## v0.10.0 · Game Feel (2026-12-12)
+
+- Swaps now slide: the two tiles glide into each other's place, and slide back if the swap doesn't match.
+- Tiles fall into gaps after a match, and new tiles drop in from the top.
+- Floating numbers: damage pops off the monster, and damage, heals, shield, misses and blocks pop off the hunter. Burn and poison ticks show too.
+- "COMBO x2!", "COMBO x3!" and so on flash over the board on cascades.
+- The arena shakes on big hits (15+ damage dealt or 10+ taken).
+- No rule changes: balance is the same as v0.9.0.
+
 ## v0.9.0 · Out of Reach (2026-12-12)
 
 - Rimefang can now Take Flight, and Cindertusk can Burrow underground. Both are telegraphed and last 2 turns.

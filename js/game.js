@@ -6,6 +6,7 @@ const rnd = n => Math.floor(Math.random() * n);
 const RANK_NAME = { low: 'Low', high: 'High', g: 'G' };
 
 // ---------- State ----------
+let fallMap = null;
 let board, ice, php, shield, mhp, planIdx, plan, busy, sel, over, flash, run;
 let burn, chill, poison, charge, stun, stunMax, stunned, stagger, pdmg, ptier, away, queue;
 let mon = 'cinder', rank = 'low', weapon = 'plain', armor = 'none';
@@ -62,15 +63,43 @@ function reshuffle() {
   } while ((findMatches().length || !hasMove()) && tries < 200);
   log('No moves left. The board reshuffles.');
 }
+// Drops tiles into gaps and records how far each one fell, so render() can animate the fall.
 function gravity() {
+  fallMap = grid(0);
   for (let c = 0; c < C; c++) {
     const col = [];
-    for (let r = R - 1; r >= 0; r--) if (board[r][c] !== EMPTY) col.push([board[r][c], ice[r][c]]);
+    for (let r = R - 1; r >= 0; r--) if (board[r][c] !== EMPTY) col.push([board[r][c], ice[r][c], r]);
+    const fresh = R - col.length;
     for (let r = R - 1, i = 0; r >= 0; r--, i++) {
-      if (i < col.length) { board[r][c] = col[i][0]; ice[r][c] = col[i][1]; }
-      else { board[r][c] = randTile(); ice[r][c] = false; }
+      if (i < col.length) { board[r][c] = col[i][0]; ice[r][c] = col[i][1]; fallMap[r][c] = r - col[i][2]; }
+      else { board[r][c] = randTile(); ice[r][c] = false; fallMap[r][c] = fresh; }
     }
   }
+}
+
+// ---------- Game feel ----------
+function floatText(txt, cls, x, y) {
+  const w = $('arenaWrap'); if (!w || !w.appendChild) return;
+  const e = document.createElement('div');
+  e.className = 'float ' + cls; e.textContent = txt;
+  e.style.left = (x + rnd(8) - 4) + '%'; e.style.top = (y + rnd(8) - 4) + '%';
+  w.appendChild(e); setTimeout(() => e.remove(), 950);
+}
+const monX = () => 62, monY = () => away && M().evade.kind === 'fly' ? 14 : away ? 55 : 32;
+function hurtFloat(x) {
+  if (x < 0) floatText('MISS', 'miss', 14, 34);
+  else if (x > 0) { floatText('-' + x, 'hurt' + (x >= 10 ? ' big' : ''), 14, 40); if (x >= 10) anim('arenaWrap', 'shake', 380); }
+  else floatText('BLOCKED', 'shield', 14, 40);
+}
+function combo(chain) { const e = $('combo'); if (!e) return; e.textContent = 'COMBO x' + chain + '!'; anim('combo', 'show', 820); }
+// Slides two tiles into each other's place before the board re-renders.
+async function slide(a, b, c, d) {
+  const k = $('board').children, e1 = k && k[a * C + b], e2 = k && k[c * C + d];
+  if (!e1 || !e2 || !e1.getBoundingClientRect) return;
+  const r1 = e1.getBoundingClientRect(), r2 = e2.getBoundingClientRect(), dx = r2.left - r1.left, dy = r2.top - r1.top;
+  [e1, e2].forEach(e => { e.style.transition = 'transform .14s ease'; e.style.zIndex = 2; });
+  e1.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; e2.style.transform = 'translate(' + (-dx) + 'px,' + (-dy) + 'px)';
+  await sleep(150);
 }
 
 // ---------- Hunt ----------
@@ -92,7 +121,8 @@ async function resolveAll(st) {
   let chain = 0;
   for (;;) {
     const runs = findMatches(); if (!runs.length) break; chain++;
-    const mult = 1 + 0.25 * (chain - 1), clear = new Set();
+    const mult = 1 + 0.25 * (chain - 1), clear = new Set(), d0 = st.dmg, h0 = st.heal, s0 = st.shield;
+    if (chain >= 2) combo(chain);
     for (const rn of runs) {
       const n = rn.cells.length; rn.cells.forEach(([r, c]) => clear.add(r + ',' + c));
       if (rn.t === 0) {
@@ -124,9 +154,13 @@ async function resolveAll(st) {
         else if (ice[rr][cc] && !clear.has(rr + ',' + cc)) { ice[rr][cc] = false; st.thaw++; }
       });
     });
+    const sd = st.dmg - d0;
+    if (sd) { floatText('-' + sd, 'dmg' + (sd >= 15 ? ' big' : ''), monX(), monY()); if (sd >= 15) anim('arenaWrap', 'shake', 380); }
+    if (st.heal - h0) floatText('+' + (st.heal - h0), 'heal', 14, 30);
+    if (st.shield - s0) floatText('+' + (st.shield - s0) + ' 🛡️', 'shield', 14, 22);
     flash = clear; render(); await sleep(260);
     clear.forEach(k => { const [r, c] = k.split(',').map(Number); if (ice[r][c]) st.thaw++; board[r][c] = EMPTY; ice[r][c] = false; });
-    flash = null; gravity(); render(); await sleep(200);
+    flash = null; gravity(); render(); await sleep(240);
   }
   if (st.atk) { charge += st.atk; while (charge >= 3) { charge -= 3; poison = 3; st.pois = 1; } }
   if (st.stun && !stunned && !stagger) { stun += st.stun; if (stun >= stunMax) { stun = 0; stunMax += 3; stunned = true; st.stunned = 1; } }
@@ -185,8 +219,8 @@ function teleText() {
 }
 async function monsterTurn() {
   await sleep(450);
-  if (poison > 0) { mhp -= 3; poison--; log('Poison eats at ' + M().name + ' for 3.'); render(); if (mhp <= 0) return win(); await sleep(300); }
-  if (burn > 0) { const bd = burnDmg(); php -= bd; burn--; log('You burn for ' + bd + (burn ? '' : ' (the flames die out)') + '.'); render(); if (php <= 0) return lose(); await sleep(300); }
+  if (poison > 0) { mhp -= 3; poison--; floatText('-3 ☠️', 'poison', monX(), monY()); log('Poison eats at ' + M().name + ' for 3.'); render(); if (mhp <= 0) return win(); await sleep(300); }
+  if (burn > 0) { const bd = burnDmg(); php -= bd; burn--; floatText('-' + bd + ' 🔥', 'hurt', 14, 40); log('You burn for ' + bd + (burn ? '' : ' (the flames die out)') + '.'); render(); if (php <= 0) return lose(); await sleep(300); }
   if (chill > 0) { chill--; if (!chill) log('The chill wears off.'); }
   if (stagger > 0) {
     stagger--; anim('monAnim', 'hit');
@@ -201,7 +235,7 @@ async function monsterTurn() {
   const d = RK().dmg, t = plan.type;
   if (['breath', 'burn1', 'burn2', 'chill', 'freeze', 'blizzard'].includes(t)) { pulse('breath', 700); anim('monAnim', 'hit'); }
   if (['strike', 'sweep', 'rage', 'gust'].includes(t)) { anim('monAnim', 'lunge2'); anim('hunterAnim', 'hit'); }
-  const took = x => x < 0 ? 'it misses! (scarred eye)' : 'you take ' + x;
+  const took = x => { hurtFloat(x); return x < 0 ? 'it misses! (scarred eye)' : 'you take ' + x; };
   if (t === 'strike') log(M().strike + ': ' + took(hit(d)) + '.');
   if (t === 'breath') { burn = 3; log('Fire Breath! You are burning. Match 🌿 to cure it.'); }
   if (t === 'burn1' || t === 'burn2') { plan.rows.forEach(r => { for (let c = 0; c < C; c++) { board[r][c] = ASH; ice[r][c] = false; } }); log('Ember Breath! Row ' + plan.rows.map(r => r + 1).join(' and ') + ' turns to ash.'); }
@@ -229,8 +263,9 @@ async function tap(r, c) {
   sel = null;
   if (ice[sr][sc] || ice[r][c]) { log('That tile is frozen. Match it or next to it to thaw it.'); render(); return; }
   busy = true;
-  swap(sr, sc, r, c); render(); await sleep(140);
-  if (!findMatches().length) { swap(sr, sc, r, c); render(); log('No match there. Try another swap.'); busy = false; return; }
+  await slide(sr, sc, r, c);
+  swap(sr, sc, r, c); render();
+  if (!findMatches().length) { await slide(sr, sc, r, c); swap(sr, sc, r, c); render(); log('No match there. Try another swap.'); busy = false; return; }
   const st = newStats();
   const chain = await resolveAll(st);
   if (st.dmg) { anim('hunterAnim', 'lunge'); anim('monAnim', 'hit'); }
@@ -311,10 +346,12 @@ function render() {
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
     const v = board[r][c], e = document.createElement('button');
     const warn = !over && (plan.rows.includes(r) || plan.cells.has(r + ',' + c));
-    e.className = 'tile' + (sel && sel[0] === r && sel[1] === c ? ' sel' : '') + (warn ? ' warn' : '') + (ice[r][c] ? ' ice' : '') + (flash && flash.has(r + ',' + c) ? ' clr' : '');
+    e.className = 'tile' + (sel && sel[0] === r && sel[1] === c ? ' sel' : '') + (warn ? ' warn' : '') + (ice[r][c] ? ' ice' : '') + (flash && flash.has(r + ',' + c) ? ' clr' : '') + (fallMap && fallMap[r][c] > 0 ? ' fall' : '');
+    if (fallMap && fallMap[r][c] > 0) e.style.setProperty('--f', fallMap[r][c]);
     e.style.background = v >= 0 ? TILES[v].c : 'transparent'; e.textContent = v >= 0 ? TILES[v].g : '';
     e.onclick = () => tap(r, c); b.appendChild(e);
   }
+  fallMap = null;
   const mm = RK().hp, w = W();
   $('mname').textContent = M().name + ' ' + ELEMENT_ICON[M().element] + '  ·  weak to ' + ELEMENT_ICON[M().weak];
   $('mfill').style.width = Math.max(0, mhp / mm * 100) + '%'; $('pfill').style.width = Math.max(0, php / maxHp() * 100) + '%';

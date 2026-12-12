@@ -9,7 +9,7 @@
 </head>
 <body>
 <main id="app">
-  <div class="head"><h1>Cinder Hunt</h1><button class="ver" id="verBtn">📜 v0.9.0</button></div>
+  <div class="head"><h1>Cinder Hunt</h1><button class="ver" id="verBtn">📜 v0.10.0</button></div>
   <p class="tag">Prototype: turn-based match-3 monster hunting.</p>
 
   <div class="glabel">Monster</div>
@@ -34,6 +34,7 @@
     <div class="bar"><div class="bt"><b>You</b><span id="ptxt"></span></div><div class="track"><div class="fill" id="pfill"></div></div></div>
   </section>
 
+  <div class="arenawrap" id="arenaWrap">
   <svg class="arena" id="arena" viewBox="0 0 460 170" aria-label="The hunter facing the monster">
     <rect x="0" y="148" width="460" height="22" fill="#000" opacity=".25"/>
     <ellipse cx="60" cy="152" rx="28" ry="5" fill="#000" opacity=".35"/>
@@ -83,11 +84,13 @@
       <path id="b2" d="M148 98 Q118 90 96 90 Q86 98 96 104 Q118 106 148 102 Z" fill="#ffd34d"/>
     </g>
   </svg>
+  </div>
 
   <div class="tele" id="tele"></div>
   <div class="parts" id="parts"></div>
   <div class="boardwrap">
     <div class="board" id="board"></div>
+    <div class="combo" id="combo"></div>
     <div class="over" id="over"></div>
   </div>
 

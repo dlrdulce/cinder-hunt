@@ -71,6 +71,20 @@ button:disabled{opacity:.45;cursor:default}
 .tile.sel{outline:3px solid #fff;transform:scale(1.08)}
 .tile.warn{box-shadow:inset 0 0 0 3px var(--mon)}
 .tile.clr{transform:scale(.4);opacity:.25}
+.tile.fall{animation:fall .24s ease-in}
+@keyframes fall{from{transform:translateY(calc(var(--f) * -108%))}}
+.arenawrap{position:relative;margin-bottom:10px}
+.arenawrap .arena{margin-bottom:0}
+.float{position:absolute;transform:translateX(-50%);font:900 20px system-ui,sans-serif;pointer-events:none;white-space:nowrap;text-shadow:0 2px 0 #000,0 0 6px #000;animation:floatUp .9s ease-out forwards;z-index:3}
+.float.dmg{color:#ffd34d}.float.big{font-size:30px}.float.dmg.big{color:#ff9a3c}
+.float.hurt{color:#ff5a3c}.float.heal{color:#7ad65a}.float.shield{color:#8fcbff;font-size:16px}
+.float.miss{color:#ddd;font-size:16px}.float.poison{color:#9be36f;font-size:16px}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.2)}100%{opacity:0;transform:translate(-50%,-48px) scale(1)}}
+.shake{animation:shake .38s}
+@keyframes shake{20%{transform:translate(-6px,2px)}40%{transform:translate(6px,-2px)}60%{transform:translate(-4px,1px)}80%{transform:translate(3px,0)}}
+.combo{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font:900 36px system-ui,sans-serif;color:#ffd34d;-webkit-text-stroke:2px #3a1d14;pointer-events:none;opacity:0;z-index:4;white-space:nowrap}
+.combo.show{animation:combo .82s ease-out}
+@keyframes combo{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-75%) scale(1)}}
 .tile.ice::after{content:'';position:absolute;inset:0;border-radius:10px;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(170,225,255,.45) 45%,rgba(255,255,255,.6));box-shadow:inset 0 0 0 2px #e8f8ff}
 .over{position:absolute;inset:0;background:rgba(20,17,15,.9);border-radius:12px;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;gap:8px;color:#f3e9dc}
 .over.show{display:flex}
